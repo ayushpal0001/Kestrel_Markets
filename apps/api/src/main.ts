@@ -11,7 +11,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.use(cookieParser());
   app.use(helmet());
-  app.set("trust proxy", 1);
+  app.getHttpAdapter().getInstance().set("trust proxy", 1);
   app.enableCors({
     origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       if (!origin || env.corsOrigins.includes(origin)) callback(null, true);
