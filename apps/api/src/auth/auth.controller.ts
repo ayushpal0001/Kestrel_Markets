@@ -27,7 +27,7 @@ const ACCESS_MS = 15 * 60 * 1000;
 function setSessionCookies(res: Response, accessToken: string, refreshToken: string, csrfToken: string) {
   const base = {
     secure: envConfig.cookieSecure,
-    sameSite: "lax" as const,
+    sameSite: envConfig.cookieSameSite,
     path: "/",
   };
   res.cookie("kestrel_at", accessToken, { ...base, httpOnly: true, maxAge: ACCESS_MS });
@@ -36,7 +36,7 @@ function setSessionCookies(res: Response, accessToken: string, refreshToken: str
 }
 
 function clearSessionCookies(res: Response) {
-  const base = { secure: envConfig.cookieSecure, sameSite: "lax" as const, path: "/" };
+  const base = { secure: envConfig.cookieSecure, sameSite: envConfig.cookieSameSite, path: "/" };
   res.clearCookie("kestrel_at", base);
   res.clearCookie("kestrel_rt", base);
   res.clearCookie("kestrel_csrf", base);

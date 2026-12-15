@@ -14,6 +14,7 @@ export const env = {
   csrfSecret: required("CSRF_SECRET"),
   mfaEncryptionKey: required("MFA_ENCRYPTION_KEY"),
   cookieSecure: process.env.COOKIE_SECURE === "true",
+  cookieSameSite: (process.env.COOKIE_SAME_SITE ?? "lax") as "lax" | "none" | "strict",
   corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:3000")
     .split(",")
     .map((v) => v.trim())
