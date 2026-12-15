@@ -79,6 +79,10 @@ Environment:
 
 The API reads `apps/api/.env` via Nest config. The web calls `NEXT_PUBLIC_API_URL` from the browser.
 
+## Deployment
+
+See `DEPLOY.md` for the Vercel (web) + Railway/Render/Fly (API) + managed PostgreSQL setup and smoke tests. See `REAL_MONEY_READINESS.md` for what must exist before `REAL_MONEY_ENABLED=true` (cashier, KYC, admin, webhooks, durable settlement, crypto gateway). The current build is demo/staging-only; real money is off by design.
+
 ## Main API endpoints
 
 All under `http://127.0.0.1:4000/api`.
