@@ -1,0 +1,104 @@
+import type { Asset, LedgerEntry, Meta, Session, Trade, User } from "./types";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+export class ApiError extends Error {
+  status: number;
+  payload: any;
+
+  constructor(message: string, status: number, payload: any) {
+    super(message);
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+function extractMessage(payload: any): string {
+  if (!payload) return "Request failed";
+  const message = payload.message;
+  if (typeof message === "string") return message;
+  if (Array.isArray(message)) return message.join(", ");
+  if (message && typeof message === "object" && "issues" in message) {
+    const first = message.issues?.[0];
+    if (first) return `${first.path}: ${first.message}`;
+  }
+  return `Request failed (${payload.statusCode ?? "unknown"})`;
+}
+
+function getCsrfToken(): string {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/(?:^|;\s*)kestrel_csrf=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json");
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const csrf = getCsrfToken();
+    if (csrf) headers.set("x-csrf-token", csrf);
+  }
+
+  const response = await fetch(`${API_BASE}/api${path}`, {
+    ...init,
+    method,
+    headers,
+    credentials: "include",
+  });
+
+  if (response.status === 204) return undefined as T;
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(extractMessage(payload), response.status, payload);
+  return payload as T;
+}
+
+function query(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export const authApi = {
+  register: (body: Record<string, unknown>) =>
+    apiFetch<{ user: User; devEmail?: string }>("/auth/register", { method: "POST", body: JSON.stringify(body) }),
+  login: (body: { email: string; password: string }) =>
+    apiFetch<{ user: User } | { mfaRequired: boolean; mfaToken: string; user: User }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  mfaVerify: (mfaToken: string, code: string) =>
+    apiFetch<{ user: User }>("/auth/mfa/verify", { method: "POST", body: JSON.stringify({ mfaToken, code }) }),
+  forgotPassword: (email: string) => apiFetch<{ ok: boolean; devUrl?: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, password: string) =>
+    apiFetch<{ ok: boolean }>("/auth/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
+  verifyEmail: (token: string) => apiFetch<{ ok: boolean }>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) }),
+  resendVerification: (email: string) => apiFetch<{ ok: boolean }>("/auth/resend-verification", { method: "POST", body: JSON.stringify({ email }) }),
+  mfaEnroll: () => apiFetch<{ secret: string; otpauthUri: string }>("/auth/mfa/enroll", { method: "POST" }),
+  mfaConfirm: (code: string) => apiFetch<{ ok: boolean }>("/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) }),
+  mfaDisable: (password: string, code: string) =>
+    apiFetch<{ ok: boolean }>("/auth/mfa/disable", { method: "POST", body: JSON.stringify({ password, code }) }),
+  logout: () => apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  me: () => apiFetch<User>("/users/me"),
+  sessions: () => apiFetch<Session[]>("/auth/sessions"),
+  revokeSession: (id: string) => apiFetch<{ ok: boolean }>(`/auth/sessions/${id}`, { method: "DELETE" }),
+  updateProfile: (body: Partial<Record<"name" | "phone" | "locale" | "currency", string>>) =>
+    apiFetch<User>("/users/me", { method: "PATCH", body: JSON.stringify(body) }),
+  updateSettings: (body: Record<string, unknown>) => apiFetch<User>("/users/me/settings", { method: "PATCH", body: JSON.stringify(body) }),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    apiFetch<{ ok: boolean }>("/users/me/change-password", { method: "POST", body: JSON.stringify(body) }),
+  resetDemo: () => apiFetch<{ balance: number; currency: string }>("/users/demo/reset", { method: "POST" }),
+  ledger: (limit = 20) => apiFetch<LedgerEntry[]>(`/users/me/ledger?limit=${limit}`),
+  trades: (limit = 20) => apiFetch<Trade[]>(`/users/me/trades?limit=${limit}`),
+};
+
+export const assetsApi = {
+  list: (params: { category?: string; query?: string; otc?: boolean; limit?: number } = {}) =>
+    apiFetch<Asset[]>(
+      `/assets${query({ category: params.category, query: params.query, otc: params.otc ? "true" : undefined, limit: params.limit ?? 100 })}`,
+    ),
+  meta: () => apiFetch<Meta>("/meta"),
+};

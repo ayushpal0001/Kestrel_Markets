@@ -1,0 +1,243 @@
+import { BadRequestException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
+import { Prisma, $Enums } from "@prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
+import { env } from "../config/env";
+import { MarketService } from "./market.service";
+
+const MAX_EXPIRY_MS = 4 * 60 * 60 * 1000;
+
+@Injectable()
+export class TradingService implements OnModuleInit {
+  private sweeper?: NodeJS.Timeout;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly market: MarketService,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    this.sweeper = setInterval(() => void this.settleDue().catch(() => undefined), 1000);
+    void this.settleDue().catch(() => undefined);
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.sweeper) clearInterval(this.sweeper);
+  }
+
+  async place(userId: string, input: any) {
+    const accountType = input.accountType ?? "DEMO";
+    if (accountType === "LIVE" && !env.realMoney) {
+      throw new ForbiddenException("Real-money trading is disabled by feature flag");
+    }
+
+    const asset = await this.prisma.asset.findUnique({ where: { id: input.assetId } });
+    if (!asset || asset.status !== "ENABLED") throw new BadRequestException("Asset is not available for trading");
+
+    const wallet = await this.prisma.wallet.findUnique({
+      where: { userId_accountType: { userId, accountType } },
+    });
+    if (!wallet) throw new BadRequestException("Wallet not found for this account type");
+
+    const stake = Number(input.stake);
+    if (!Number.isFinite(stake) || stake < Number(asset.minStake) || stake > Number(asset.maxStake)) {
+      throw new BadRequestException(`Stake must be between ${asset.minStake} and ${asset.maxStake}`);
+    }
+
+    const now = Date.now();
+    const expiryAt = input.expiryAt
+      ? new Date(input.expiryAt)
+      : new Date(now + (input.expirySeconds ?? 30) * 1000);
+    if (Number.isNaN(expiryAt.getTime())) throw new BadRequestException("Invalid expiry");
+    if (expiryAt.getTime() <= now + 1000) throw new BadRequestException("Expiry must be at least 1 second in the future");
+    if (expiryAt.getTime() > now + MAX_EXPIRY_MS) throw new BadRequestException("Expiry cannot exceed 4 hours");
+
+    const existing = await this.prisma.trade.findUnique({
+      where: { userId_idempotencyKey: { userId, idempotencyKey: input.idempotencyKey } },
+      include: { asset: true },
+    });
+    if (existing) return existing;
+
+    const balance = Number(wallet.balance);
+    if (balance < stake) throw new BadRequestException("Insufficient funds");
+
+    const entryTick = await this.prisma.tick.findFirst({
+      where: { assetId: asset.id },
+      orderBy: { seq: "desc" },
+    });
+    if (!entryTick) throw new BadRequestException("Market data is warming up; try again shortly");
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
+          SELECT id, balance FROM "Wallet" WHERE id = ${wallet.id} FOR UPDATE
+        `;
+        if (locked.length === 0) throw new BadRequestException("Wallet not found");
+        const lockedBalance = Number(String(locked[0].balance));
+        if (lockedBalance < stake) throw new BadRequestException("Insufficient funds");
+
+        const trade = await tx.trade.create({
+          data: {
+            userId,
+            assetId: asset.id,
+            accountType,
+            direction: input.direction,
+            stake,
+            payoutRate: asset.payoutRate,
+            entryPrice: entryTick.price,
+            entryTickId: entryTick.id,
+            expiryAt,
+            idempotencyKey: input.idempotencyKey,
+            priceSource: "SIMULATOR",
+          },
+          include: { asset: true },
+        });
+
+        await tx.wallet.update({ where: { id: wallet.id }, data: { balance: lockedBalance - stake } });
+        await tx.ledgerEntry.create({
+          data: {
+            userId,
+            accountType,
+            type: "TRADE_STAKE",
+            amount: -stake,
+            balanceAfter: lockedBalance - stake,
+            currency: wallet.currency,
+            refType: "TRADE",
+            refId: trade.id,
+            idempotencyKey: `${trade.id}:debit`,
+          },
+        });
+        await tx.tradeEvent.create({
+          data: {
+            tradeId: trade.id,
+            type: "PLACE",
+            payload: {
+              direction: input.direction,
+              stake: stake.toFixed(2),
+              entryPrice: entryTick.price.toString(),
+              expiryAt: expiryAt.toISOString(),
+            },
+          },
+        });
+        return trade;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const duplicate = await this.prisma.trade.findUnique({
+          where: { userId_idempotencyKey: { userId, idempotencyKey: input.idempotencyKey } },
+          include: { asset: true },
+        });
+        if (duplicate) return duplicate;
+      }
+      throw error;
+    }
+  }
+
+  async mine(userId: string, limit = 50, status?: string, assetId?: string) {
+    return this.prisma.trade.findMany({
+      where: {
+        userId,
+        ...(status ? { status: status as "OPEN" | "SETTLED" } : {}),
+        ...(assetId ? { assetId } : {}),
+      },
+      include: { asset: true },
+      orderBy: { createdAt: "desc" },
+      take: Math.min(Math.max(limit, 1), 200),
+    });
+  }
+
+  async one(userId: string, tradeId: string) {
+    const trade = await this.prisma.trade.findFirst({
+      where: { id: tradeId, userId },
+      include: { asset: true },
+    });
+    if (!trade) throw new BadRequestException("Trade not found");
+    return trade;
+  }
+
+  async settleDue(limit = 100): Promise<number> {
+    const due = await this.prisma.trade.findMany({
+      where: { status: "OPEN", expiryAt: { lte: new Date() } },
+      orderBy: { expiryAt: "asc" },
+      take: limit,
+      include: { asset: true },
+    });
+    console.log("[settle] due", due.length);
+    let settled = 0;
+    for (const trade of due) {
+      try {
+        const ok = await this.settleOne(trade);
+        if (ok) {
+          settled += 1;
+          console.log("[settle] settled", trade.id, trade.asset.symbol);
+        } else {
+          console.log("[settle] skip", trade.id, trade.status);
+        }
+      } catch (error) {
+        console.error("[settle] error", trade.id, error instanceof Error ? error.stack : JSON.stringify(error));
+      }
+    }
+    return settled;
+  }
+
+  private async settleOne(trade: any): Promise<boolean> {
+    return await this.prisma.$transaction(async (tx) => {
+      const current = await tx.trade.findUnique({ where: { id: trade.id } });
+      if (!current || current.status !== "OPEN") return false;
+
+      const tick = await tx.tick.findFirst({
+        where: { assetId: current.assetId },
+        orderBy: { seq: "desc" },
+      });
+      if (!tick) return false;
+
+      const entry = Number(current.entryPrice.toString());
+      const stake = Number(current.stake.toString());
+      const payoutRate = Number(current.payoutRate.toString());
+      const settlementPrice = Number(tick.price);
+      const outcome = settlementPrice > entry ? "WIN" : settlementPrice < entry ? "LOSS" : "TIE";
+      const payout = outcome === "WIN" ? stake * (1 + payoutRate) : outcome === "TIE" ? stake : 0;
+
+      const updated = await tx.trade.updateMany({
+        where: { id: current.id, status: "OPEN" },
+        data: {
+          outcome,
+          settlementPrice: tick.price,
+          settledAt: new Date(),
+          status: "SETTLED",
+          payout,
+        },
+      });
+      if (updated.count === 0) return false;
+
+      const wallet = await tx.wallet.findUnique({
+        where: { userId_accountType: { userId: current.userId, accountType: current.accountType } },
+      });
+      if (wallet && payout > 0) {
+        const balance = Number(wallet.balance.toString()) + payout;
+        await tx.wallet.update({ where: { id: wallet.id }, data: { balance } });
+        await tx.ledgerEntry.create({
+          data: {
+            userId: current.userId,
+            accountType: current.accountType,
+            type: outcome === "TIE" ? $Enums.LedgerType.REFUND : $Enums.LedgerType.TRADE_WIN,
+            amount: payout,
+            balanceAfter: balance,
+            currency: wallet.currency,
+            refType: "TRADE",
+            refId: current.id,
+            idempotencyKey: `${current.id}:credit`,
+          },
+        });
+      }
+
+      await tx.tradeEvent.create({
+        data: {
+          tradeId: current.id,
+          type: "SETTLED",
+          payload: { outcome, settlementPrice: tick.price.toString(), payout },
+        },
+      });
+      return true;
+    });
+  }
+}

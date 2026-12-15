@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.next/
+.turbo/
+coverage/
+*.log
+.env
+.env.local
+.kestrel-pg/
+data/
+prisma/*.db
+prisma/*.db-journal
+.DS_Store
