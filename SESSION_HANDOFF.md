@@ -9,7 +9,7 @@ Kestrel Markets is a simulation-first trading platform: Next.js 15 App Router + 
 ## Current state
 
 - Working dir: `C:/Users/user/kestrel` (pnpm workspace: `apps/web`, `apps/api`).
-- Git repo initialized, clean tree, HEAD `a74aa91` ("Add session handoff"). Remote `origin` = https://github.com/ayushpal0001/Kestrel_Markets.git, main pushed; no host/CLI access (no Vercel/Railway/Fly login).
+- Git repo initialized, clean tree, HEAD `dc4aed6` ("Update handoff with repo push status"). Remote `origin` = https://github.com/ayushpal0001/Kestrel_Markets.git, main pushed; no host/CLI access (no Vercel/Railway/Fly login). Build passes; local API smoke test OK with real money off.
 - API and web builds pass (`pnpm build` via `scripts/build.mjs`; API via `pnpm --filter api build`).
 - API base `http://127.0.0.1:4000/api`; web `http://localhost:3000`. API binds `PORT` (default 4000) on `0.0.0.0`.
 - Local embedded PostgreSQL 19 on `127.0.0.1:5433` (role `kestrel`); data under `~/.kestrel-pg/data`. Seeded 46 assets, 3 demo users, 3 admins, content/tournaments. Seed dev credentials are in `apps/api/prisma/seed.ts` — do not echo them.
@@ -40,9 +40,14 @@ Kestrel Markets is a simulation-first trading platform: Next.js 15 App Router + 
 - `DEPLOY.md` — Vercel + Railway/Render/Fly setup, env vars, smoke tests, rollback.
 - `REAL_MONEY_READINESS.md` — blockers, staged enablement plan, crypto gateway requirements, legal notes.
 
+## Paused state (2026-12-15)
+
+- Repo pushed and clean (dc4aed6). Build passes; local API smoke test OK with real money off.
+- Deployment not started: no Vercel/Railway/Fly access. User asked to save and return.
+
 ## Next steps
 
-1. Resume: `git status`, read `DEPLOY.md`/`REAL_MONEY_READINESS.md`. Remote `origin` is set and `main` is pushed; host/CLI access is the only missing piece.
+1. Resume: `git status`, read `DEPLOY.md`/`REAL_MONEY_READINESS.md`. Remote is set and main is pushed; host/CLI access is the only missing piece — or continue building cashier/KYC/admin locally.
 2. Connect Vercel (`apps/web`) and Railway/Render/Fly API; deploy with `REAL_MONEY_ENABLED=false`.
 3. Ask which crypto gateway (Coinbase Commerce, NowPayments, BTCPay, Crypto.com Pay, other) and have the user connect test credentials/webhook in the platform secret manager.
 4. Build cashier → KYC → admin → durable settlement, test in test mode, then staged enablement.
