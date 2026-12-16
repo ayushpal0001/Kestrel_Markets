@@ -9,7 +9,7 @@ Kestrel Markets is a simulation-first trading platform: Next.js 15 App Router + 
 ## Current state
 
 - Working dir: `C:/Users/user/kestrel` (pnpm workspace: `apps/web`, `apps/api`).
-- Git repo initialized, clean tree, HEAD `dc4aed6` ("Update handoff with repo push status"). Remote `origin` = https://github.com/ayushpal0001/Kestrel_Markets.git, main pushed; no host/CLI access (no Vercel/Railway/Fly login). Build passes; local API smoke test OK with real money off.
+- Git repo initialized, clean tree, HEAD `47dfbc6` ("Save handoff: repo pushed, deployment paused"). Remote `origin` = https://github.com/ayushpal0001/Kestrel_Markets.git, main pushed; no host/CLI access (no Vercel/Railway/Fly login). Build passes; local API smoke test OK with real money off.
 - API and web builds pass (`pnpm build` via `scripts/build.mjs`; API via `pnpm --filter api build`).
 - API base `http://127.0.0.1:4000/api`; web `http://localhost:3000`. API binds `PORT` (default 4000) on `0.0.0.0`.
 - Local embedded PostgreSQL 19 on `127.0.0.1:5433` (role `kestrel`); data under `~/.kestrel-pg/data`. Seeded 46 assets, 3 demo users, 3 admins, content/tournaments. Seed dev credentials are in `apps/api/prisma/seed.ts` — do not echo them.
@@ -42,7 +42,7 @@ Kestrel Markets is a simulation-first trading platform: Next.js 15 App Router + 
 
 ## Paused state (2026-12-15)
 
-- Repo pushed and clean (dc4aed6). Build passes; local API smoke test OK with real money off.
+- Repo pushed and clean (47dfbc6). Build passes; local API smoke test OK with real money off.
 - Deployment not started: no Vercel/Railway/Fly access. User asked to save and return.
 
 ## Next steps
