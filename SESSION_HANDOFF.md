@@ -35,7 +35,10 @@ Kestrel Markets is a simulation-first platform combining (A) prediction markets 
 
 ## Latest state (2026-12-17)
 
-- HEAD `f55d259`, pushed to `origin/main`, working tree clean. `0b42798` committed the Phase 1 ledger/wallet/app-shell work; `8ba3016` updated the handoff/README; `f55d259` corrected an ADR count in README.
+- HEAD `952645a`, pushed to `origin/main`, working tree clean. `0b42798` committed the Phase 1 ledger/wallet/app-shell work; `8ba3016` updated the handoff/README; `f55d259` corrected an ADR count in README; `73d8a68` added csrfToken to auth responses and exempt token-only endpoints; `924db7a` accepts the header token when the cookie is unreadable; `90ca5a0` added `GET /api/auth/csrf` and web bootstrap-on-load; `952645a` returns no CORS headers instead of 500 for foreign origins.
+- CSRF fix (cross-origin web app could not read the host-only `kestrel_csrf` cookie, so every POST 403'd): auth responses now return `csrfToken`, `GET /api/auth/csrf` bootstraps it on page load, and the guard falls back to the header token when no cookie exists (still strict when a cookie is present). `verify-email`/`reset-password`/`resend-verification` are exempt because the emailed token is the credential. Railway env now sets `CORS_ORIGINS` (kestrel.markets, www.kestrel.markets, kestrel-markets.vercel.app, localhost dev origins), `APP_URL=https://kestrel.markets`, `API_URL=https://api-production-f2c90e01.up.railway.app`.
+- Deployed API: commit `952645a` (Railway `8e040e0c`), health 200. Verified over HTTP: register/login return `csrfToken`; `verify-email` with header only and no cookies 201; authenticated POST with correct header 201, without header 403, wrong header 403; `GET /api/auth/csrf` 200 with cookies; CORS echoes allowed origins and omits ACAO for foreign origins. Web `pnpm build` passes. API typecheck and web typecheck pass.
+- Deploy flow: Railway auto-deploy did not pick up new pushes, so use `DEPLOY_SERVICE` with `commit_sha` (full or short SHA) to deploy a specific commit; the manual `DEPLOY_SERVICE` without the SHA deploys the last successful commit. Pushing needs `git -c credential.helper=manager push` (plain push fails with "could not read Username").
 - Fixed `walletLedger`: it now computes `balanceAfter` per journal and seeds the running balance from the demo wallet so legacy pre-ledger balance is not lost. Verified over HTTP: register 201, refill 201 balance 11000, ledger `balanceAfter` 11000000000 micros, repeat refill 429.
 - `pnpm build` passes (API + web); ledger tests 8/8; `prisma validate` clean.
 - Root `build` uses `scripts/build.mjs`, not turbo, because turbo child spawning fails with `Access is denied.` on this Windows shell. Turbo config remains for dev/lint but is not the build path.
@@ -67,7 +70,7 @@ Kestrel Markets is a simulation-first platform combining (A) prediction markets 
 ## Paused state
 
 - Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean.
-- Deployment not started: no Vercel/Railway/Fly access. Real money off.
+- API deployed on Railway (commit `952645a`, https://api-production-f2c90e01.up.railway.app) with `REAL_MONEY_ENABLED=false`. No Vercel project yet, so the web app is not deployed; when it is, set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS`. Real money off.
 
 ## Next steps
 

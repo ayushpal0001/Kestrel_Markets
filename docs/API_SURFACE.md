@@ -6,7 +6,16 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`
 - `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`
 - `POST /auth/mfa/enroll`, `POST /auth/mfa/confirm`, `POST /auth/mfa/disable`, `POST /auth/mfa/verify`
+- `GET /auth/csrf` (bootstrap token for cross-origin clients)
 - `GET /auth/sessions`, `DELETE /auth/sessions/:id`
+
+### Session cookies and CSRF
+- Login/register/MFA/refresh set `kestrel_at` (15m, HttpOnly), `kestrel_rt` (30d, HttpOnly) and `kestrel_csrf` (30d, readable). When the web and API are on different sites they are `Secure; SameSite=None`.
+- Auth responses also return `csrfToken` (the `kestrel_csrf` value) because a cross-origin web app cannot read the host-only cookie. Send it as `x-csrf-token` on state-changing requests.
+- `GET /auth/csrf` returns the current token from the session cookie; the web app calls it on boot after a page reload.
+- A state-changing request is rejected with 403 when the header is missing, or when a cookie is present and does not match the header.
+- CSRF-exempt: register, login, refresh, forgot-password, verify-email, resend-verification, reset-password, mfa/verify, google/callback. The token-only endpoints are exempt because the emailed token is the credential.
+- `CORS_ORIGINS` must list the exact web origins (comma-separated, no wildcard); `APP_URL` and `API_URL` must be set in production or email/OAuth links point at localhost.
 - `GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`, `POST /users/me/change-password`
 - `GET /users/me/ledger`, `GET /users/me/wallet-ledger`, `GET /users/me/trades`
 - `POST /users/demo/reset`, `POST /users/demo/refill` (rate-limited, simulation only)
