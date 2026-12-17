@@ -31,8 +31,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
       }
       if (event.key === "Escape" && paletteOpen) setPaletteOpen(false);
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [paletteOpen]);
 
   useEffect(() => {
