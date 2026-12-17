@@ -70,6 +70,14 @@ const expiryOptions = [30, 60, 120, 300, 600, 1800, 7200];
 async function main() {
   console.log("Seeding Kestrel Markets (development data)...");
 
+  // Guard: never wipe an existing database. The production start command runs
+  // this on every boot; the first boot creates data, later boots no-op.
+  const existingUsers = await prisma.user.count();
+  if (existingUsers > 0) {
+    console.log("Existing data found; skipping seed.");
+    return;
+  }
+
   // Dev-only reset. Production must never run this script.
   await prisma.$transaction([
     prisma.tradeEvent.deleteMany(),
