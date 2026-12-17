@@ -17,7 +17,7 @@ A simulation-first platform combining prediction markets (UP/DOWN and outcome sh
 ### Phase 0 / Phase 1 files
 
 - `docs/PHASE0_PLAN.md` - short plan, folder structure, domain model, ADR list, risks.
-- `docs/ADRs.md` - 12 architecture decision records (monorepo, ledger, auth, simulation-first, real-money gate, etc.).
+- `docs/ADRs.md` - 18 architecture decision records (monorepo, ledger, auth, simulation-first, real-money gate, etc.).
 - `docs/DOMAIN_MODEL.md` - entities, relations, invariants, key flows (signup, refill, trade, settlement, future casino/sports).
 - `docs/API_SURFACE.md` - endpoint catalog, auth/CSRF/rate-limit notes and example requests.
 - `packages/ledger/src/journal.test.ts` - 8 unit tests: money conversion, balanced journals, unknown accounts, non-opening journals, duplicates, conservation, opening entries, and wallet replay.
