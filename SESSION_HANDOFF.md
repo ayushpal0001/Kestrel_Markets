@@ -33,6 +33,13 @@ Kestrel Markets is a simulation-first platform combining (A) prediction markets 
 - `vision_analyze` was unavailable (model credits) in an earlier session; use DOM/text checks and HTTP.
 - Browser automation daemon can time out on heavy multi-step scripts; retry smaller scripts.
 
+## Latest state (2026-12-17)
+
+- HEAD `f55d259`, pushed to `origin/main`, working tree clean. `0b42798` committed the Phase 1 ledger/wallet/app-shell work; `8ba3016` updated the handoff/README; `f55d259` corrected an ADR count in README.
+- Fixed `walletLedger`: it now computes `balanceAfter` per journal and seeds the running balance from the demo wallet so legacy pre-ledger balance is not lost. Verified over HTTP: register 201, refill 201 balance 11000, ledger `balanceAfter` 11000000000 micros, repeat refill 429.
+- `pnpm build` passes (API + web); ledger tests 8/8; `prisma validate` clean.
+- Root `build` uses `scripts/build.mjs`, not turbo, because turbo child spawning fails with `Access is denied.` on this Windows shell. Turbo config remains for dev/lint but is not the build path.
+
 ## Remaining real-money work (not built)
 
 - Cashier: deposits/withdrawals, provider adapter, webhooks, idempotency, reconciliation, fees/limits/statements.
@@ -59,12 +66,12 @@ Kestrel Markets is a simulation-first platform combining (A) prediction markets 
 
 ## Paused state
 
-- Repo has uncommitted Phase 0/1 work (packages, docs, ledger migration, wallet/refill endpoints, design tokens, shell/wallet UI). Commit before handoff.
-- Builds pass locally. Deployment not started: no Vercel/Railway/Fly access. Real money off.
+- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean.
+- Deployment not started: no Vercel/Railway/Fly access. Real money off.
 
 ## Next steps
 
-1. Commit Phase 0/1 (`git add -A && git commit -m "..."`).
+1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; then continue Phase 2.
 2. Phase 2: prediction markets MVP — market/event/outcome schema, order book + matching engine service, trade ticket, positions/history, admin resolution/redemption. Keep ledger as source of truth; extend `@kestrel/ledger` with Wager/settlement helpers.
 3. Phase 3: casino fair package, shared bet panel, Dice/Limbo/Mines/Plinko/Crash, live bets feed.
 4. Phase 4: sportsbook simulated feeds, bet slip, settlement/cash-out, trader tools.
@@ -79,10 +86,10 @@ pnpm install
 pnpm --filter api exec tsx scripts/postgres.ts start
 pnpm --filter api prisma:migrate
 pnpm --filter api prisma:seed
-pnpm build                     # turbo: api (prisma generate + nest build) + web build
+pnpm build                     # scripts/build.mjs: API nest build + web next build
 node apps/api/dist/main.js     # API on :4000
 pnpm --filter web dev          # web on :3001 if using next dev -p 3001
-pnpm --filter @kestrel/ledger test
+(cd packages/ledger && pnpm exec vitest run)   # 8/8; root `pnpm test` hits Access denied
 ```
 
 Do not use `pnpm --dir`/`pnpm --filter` for builds in this Windows shell; use `scripts/build.mjs` or absolute `.bin` paths. `pnpm db:start` fails with `Access is denied.`; run `pnpm exec tsx scripts/postgres.ts start` from `apps/api`.
