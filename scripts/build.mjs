@@ -5,6 +5,11 @@ const isWindows = process.platform === "win32";
 const ext = isWindows ? ".cmd" : "";
 
 const steps = [
+  {
+    file: resolve("apps/api/node_modules/prisma/build/index.js"),
+    cwd: "apps/api",
+    args: ["generate"],
+  },
   { file: resolve("apps/api/node_modules/.bin/nest" + ext), cwd: "apps/api", args: ["build"] },
   { file: resolve("apps/web/node_modules/.bin/next" + ext), cwd: "apps/web", args: ["build"] },
 ];
