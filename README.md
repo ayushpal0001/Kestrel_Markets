@@ -1,10 +1,28 @@
 # Kestrel Markets
 
-A simulation-first short-term trading platform: users practise Up/Down trades on forex, crypto, commodities, stocks and indices with a $10,000 demo wallet, while real-money trading stays disabled behind a feature flag.
+A simulation-first platform combining prediction markets (UP/DOWN and outcome shares), a sportsbook and a casino in one account and one wallet. Everything runs in simulation by default with a 10,000 Play USD demo wallet, and real money stays disabled behind `REAL_MONEY_ENABLED`.
 
-> Status: Phase 1 (public site, auth, account area) and the Phase 2 core (market simulator, trade placement, server-side settlement, demo terminal) are implemented and verified. Later phases (cashier/KYC, admin back office, tournaments/referrals, support/CMS, hardening) are planned in the build order.
+> Status: Phase 0 (plan: ADRs, domain model, API surface, folder structure) and Phase 1 (foundation: monorepo, design system, app shell, auth, ledger/sim wallet, hub/home, static and legal pages) are implemented and verified. Phase 2 (prediction markets: order book, matching, trade ticket, portfolio) is next. Later phases (casino, sportsbook, VIP, admin, hardening) are planned in the build order.
 
 ## What works now
+
+- Foundation monorepo: `apps/web` (Next.js 15 App Router, TypeScript, Tailwind), `apps/api` (NestJS 11, Prisma, PostgreSQL), plus `packages/ledger` (fixpoint double-entry journal), `packages/shared` (zod schemas/types) and `packages/ui` (Button/Card/Badge/Input primitives, `cn`). Root build uses Turborepo.
+- Ledger: integer micro-unit money (1 USD = 1,000,000 micros), idempotent journal posting with unique idempotency keys, balanced postings enforced by the ledger package, account helpers and `assertConserved`. `pnpm --filter @kestrel/ledger test` passes 8/8.
+- Demo wallet: signup creates 10,000 Play USD; the API exposes `POST /users/demo/refill` (rate-limited to one refill per 10 minutes per user, idempotent via `Idempotency-Key`) and `GET /users/me/wallet-ledger`, which replays the user's postings and reports `balanceAfter` per entry. Verified with HTTP: refill 201 returns balance 11,000 and a balanced `DEMO_REFILL` journal, a repeat within cooldown returns 429, and the ledger shows the correct postings.
+- Design system: dark/light tokens (`--bg #0A0E17`, `--panel #121929`, `--elevated #1A2236`, `--primary #7C5CFF`, up `#22C997`, down `#F0506E`, VIP gold `#F5B942`), Inter + JetBrains Mono, violet logo/icon, PWA manifest with icons, and original UI sounds in `public/audio` used by wallet actions.
+- App shell: top bar with logo, product tabs (Markets / Sports / Casino), balance, Deposit, notifications, profile; collapsible left nav; collapsible right drawer (Chat / Live bets / Bet slip); global ⌘K/⌘Ctrl+K search palette with keyboard navigation; mobile bottom nav and bottom-sheet trade ticket/bet slip placeholders; persistent "SIMULATION - no real money" header/footer strips; installable PWA.
+- Account area: account overview, wallet & ledger (balances by currency, fiat toggle, refill button with cooldown/rate-limit handling, full ledger history, audit fields), profile/settings, sessions, MFA, password reset, TOTP.
+- Public marketing site in English (with Arabic/RTL-ready routes): landing, assets & conditions, account types, deposits & withdrawals, education hub, tournaments, affiliate, help, about, contact, terms, privacy, risk disclosure, AML/KYC.
+- Auth: signup, login, email verification (dev link), password reset/request, TOTP enrollment/confirm/disable, session list/revoke, profile/settings, demo balance reset.
+- Demo trading: server-side geometric Brownian motion price simulator, persisted ticks/candles, idempotent trade placement with server-locked entry/expiry, ledger-backed settlement, terminal with chart, UP/DOWN ticket, countdown, open trades, result modal and history with CSV export.
+
+### Phase 0 / Phase 1 files
+
+- `docs/PHASE0_PLAN.md` - short plan, folder structure, domain model, ADR list, risks.
+- `docs/ADRs.md` - 12 architecture decision records (monorepo, ledger, auth, simulation-first, real-money gate, etc.).
+- `docs/DOMAIN_MODEL.md` - entities, relations, invariants, key flows (signup, refill, trade, settlement, future casino/sports).
+- `docs/API_SURFACE.md` - endpoint catalog, auth/CSRF/rate-limit notes and example requests.
+- `packages/ledger/src/journal.test.ts` - 8 unit tests: money conversion, balanced journals, unknown accounts, non-opening journals, duplicates, conservation, opening entries, and wallet replay.
 
 - Public marketing site in English (with Arabic/RTL-ready routes): landing, assets & conditions, account types, deposits & withdrawals, education hub, tournaments, affiliate, help, about, contact, terms, privacy, risk disclosure, AML/KYC.
 - Auth: signup, login, email verification (dev link), password reset/request, TOTP enrollment/confirm/disable, session list/revoke, profile/settings, demo balance reset.

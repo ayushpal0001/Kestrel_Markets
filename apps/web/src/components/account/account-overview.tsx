@@ -110,9 +110,14 @@ export function AccountOverview() {
           <p className="flex items-center gap-2 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" /> Ready to practise?</p>
           <p className="mt-1 text-xs text-muted">Open the asset catalogue, pick a market and place a small demo trade. The terminal is the next release milestone.</p>
         </div>
-        <Link href="/en/assets">
-          <Button variant="secondary">Browse markets <ArrowRight className="h-4 w-4" /></Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/en/account/wallet">
+            <Button variant="secondary">Wallet & ledger</Button>
+          </Link>
+          <Link href="/en/assets">
+            <Button>Browse markets <ArrowRight className="h-4 w-4" /></Button>
+          </Link>
+        </div>
       </div>
 
       <Card>

@@ -1,0 +1,65 @@
+# API surface (Phase 0 map)
+
+Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market data; trading requires an API key + HMAC for the public API, or a session for the app. All money in integer micro-units in new endpoints; legacy demo endpoints may return decimal strings until the cutover.
+
+## Auth and account
+- `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`
+- `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`
+- `POST /auth/mfa/enroll`, `POST /auth/mfa/confirm`, `POST /auth/mfa/disable`, `POST /auth/mfa/verify`
+- `GET /auth/sessions`, `DELETE /auth/sessions/:id`
+- `GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`, `POST /users/me/change-password`
+- `GET /users/me/ledger`, `GET /users/me/wallet-ledger`, `GET /users/me/trades`
+- `POST /users/demo/reset`, `POST /users/demo/refill` (rate-limited, simulation only)
+- `GET /users/me/balances`, `POST /users/me/swap` (simulated), `POST /users/me/tips` (simulated)
+
+## Markets and trading (Phase 2)
+- `GET /markets`, `GET /markets/:slug`, `GET /markets/:slug/book`, `GET /markets/:slug/candles`, `GET /markets/:slug/trades`
+- `POST /markets/:slug/orders`, `DELETE /orders/:id`, `POST /orders/batch-cancel`
+- `GET /portfolio/positions`, `GET /portfolio/orders`, `GET /portfolio/history`
+- `POST /markets/:slug/resolve` (admin, four-eyes), `POST /markets/:slug/redeem`
+- `GET /events`, `GET /hubs/:slug`, `GET /updown` (recurring markets)
+
+## Casino (Phase 3/5)
+- `GET /games`, `GET /games/:slug`, `POST /games/:slug/rounds`, `POST /rounds/:id/bets`
+- `POST /games/:slug/auto-bet`, `POST /rounds/:id/auto-bet/stop`
+- `GET /provably-fair/verify`, `GET /provably-fair/seed/:roundId`
+- `POST /providers/:provider/launch`, `POST /providers/:provider/round` (adapter seam)
+- `GET /casino/live-bets`, `GET /casino/stats/:userId`
+
+## Sportsbook (Phase 4/5)
+- `GET /sports`, `GET /sports/:slugs`, `GET /events`, `GET /events/:id`, `GET /events/:id/live`
+- `GET /odds`, `POST /bets`, `DELETE /bets/:id`, `POST /bets/:id/cashout`
+- `GET /bets`, `GET /bets/:id`, `POST /bets/:id/settle` (admin/manual)
+- `GET /settlements`, `POST /settlements/:id/replay` (idempotent)
+
+## Wallet, rewards, social, affiliates
+- `GET /wallet`, `POST /wallet/swap`, `POST /wallet/tips`, `GET /wallet/statement`, `GET /wallet/export.csv`
+- `GET /loyalty`, `POST /rakeback/claim`, `GET /tiers`
+- `GET /promos`, `POST /promos/redeem`, `GET /promos/:id/wagering`
+- `GET /chat/rooms`, `GET /chat/rooms/:id/messages`, `POST /chat/rooms/:id/messages`
+- `GET /affiliates/:code` (tracking), `GET /affiliate/dashboard`, `POST /affiliates/clicks`
+- `GET /leaderboards`, `GET /feed`, `GET /users/:id/profile`
+
+## Admin (Phase 7)
+- `POST /admin/login`, `GET /admin/overview`
+- `POST /admin/markets`, `PATCH /admin/markets/:id`, `POST /admin/markets/:id/resolve`, `POST /admin/markets/:id/halt`
+- `POST /admin/games`, `PATCH /admin/games/:id`, `POST /admin/providers/:id/config`
+- `POST /admin/sports/margins`, `PATCH /admin/sports/markets/:id`
+- `POST /admin/four-eyes`, `POST /admin/four-eyes/:id/approve`, `POST /admin/four-eyes/:id/reject`
+- `GET /admin/audit`, `GET /admin/risk/cases`, `POST /admin/risk/cases/:id/actions`
+- `GET /admin/jurisdictions`, `PATCH /admin/jurisdictions/:code`
+- `GET /admin/reconciliation`, `POST /admin/reconciliation/run`
+
+## Public API (Phase 6)
+- `GET /public/v1/markets`, `GET /public/v1/markets/:slug`, `GET /public/v1/markets/:slug/book`
+- `POST /public/v1/orders` (API key + HMAC), `DELETE /public/v1/orders/:id`
+- `GET /public/v1/account/balances`, `GET /public/v1/account/orders`
+- `GET /docs` (OpenAPI), `GET /public/v1/health`
+
+## Webhooks / callbacks
+- Payment/crypto provider callbacks: signature-verified, idempotent by provider event ID.
+- Oracle/feed callbacks: signed, replay-protected, audit-logged.
+
+## Error conventions
+- Problem-style JSON (`code`, `message`, `details`), stable error codes, idempotency key replay returns the original response.
+- Rate limits: `429` with `Retry-After`; scope by key/session/IP.

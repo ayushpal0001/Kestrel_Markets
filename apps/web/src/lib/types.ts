@@ -99,6 +99,25 @@ export interface LedgerEntry {
   createdAt: string;
 }
 
+export interface WalletLedgerPosting {
+  accountId: string;
+  accountCode: string;
+  currency: string;
+  amountMicros: string;
+  amount: number;
+}
+
+export interface WalletLedgerEntry {
+  id: string;
+  type: string;
+  memo: string;
+  createdAt: string;
+  refType: string | null;
+  refId: string | null;
+  balanceAfter: string;
+  postings: WalletLedgerPosting[];
+}
+
 export interface Trade {
   id: string;
   assetId: string;

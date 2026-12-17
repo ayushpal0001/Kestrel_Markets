@@ -1,4 +1,4 @@
-import type { Asset, LedgerEntry, Meta, Session, Trade, User } from "./types";
+import type { Asset, LedgerEntry, Meta, Session, Trade, User, WalletLedgerEntry } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -91,6 +91,15 @@ export const authApi = {
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     apiFetch<{ ok: boolean }>("/users/me/change-password", { method: "POST", body: JSON.stringify(body) }),
   resetDemo: () => apiFetch<{ balance: number; currency: string }>("/users/demo/reset", { method: "POST" }),
+  refill: (idempotencyKey?: string) =>
+    apiFetch<{
+      balance: string;
+      currency: string;
+      journal: { id: string; type: string; memo: string; createdAt: string; postings: any[] };
+      refillsToday: number;
+      cooldownUntil: string;
+    }>("/users/demo/refill", { method: "POST", headers: idempotencyKey ? { "idempotency-key": idempotencyKey } : undefined }),
+  walletLedger: (limit = 20) => apiFetch<WalletLedgerEntry[]>(`/users/me/wallet-ledger?limit=${limit}`),
   ledger: (limit = 20) => apiFetch<LedgerEntry[]>(`/users/me/ledger?limit=${limit}`),
   trades: (limit = 20) => apiFetch<Trade[]>(`/users/me/trades?limit=${limit}`),
 };

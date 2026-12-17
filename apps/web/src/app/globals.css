@@ -5,10 +5,39 @@
 @layer base {
   :root {
     color-scheme: dark;
+    /* Kestrel tokens — dark default */
+    --bg: 10 14 23; /* #0A0E17 */
+    --panel: 18 25 41; /* #121929 */
+    --elevated: 26 34 54; /* #1A2236 */
+    --line: 36 48 74;
+    --ink: 232 237 245;
+    --muted: 152 162 184;
+    --primary: 124 92 255; /* #7C5CFF */
+    --primary-hover: 107 71 240;
+    --primary-light: 169 144 255;
+    --up: 34 201 151; /* #22C997 */
+    --down: 240 80 110; /* #F0506E */
+    --gold: 245 185 66; /* #F5B942 */
+  }
+
+  .light {
+    color-scheme: light;
+    --bg: 248 250 252;
+    --panel: 255 255 255;
+    --elevated: 241 245 249;
+    --line: 203 213 225;
+    --ink: 15 23 42;
+    --muted: 71 85 105;
+    --primary: 109 71 240;
+    --primary-hover: 96 54 220;
+    --primary-light: 124 92 255;
+    --up: 13 148 136;
+    --down: 220 38 38;
+    --gold: 180 83 9;
   }
 
   * {
-    border-color: hsl(220 13% 20%);
+    border-color: rgb(var(--line) / 1);
   }
 
   html {
@@ -23,18 +52,18 @@
   }
 
   ::selection {
-    background: rgba(59, 130, 246, 0.35);
+    background: rgb(var(--primary) / 0.35);
   }
 
   :focus-visible {
-    outline: 2px solid #3b82f6;
+    outline: 2px solid rgb(var(--primary));
     outline-offset: 2px;
   }
 
   /* Thin, dark scrollbars */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2b3444 transparent;
+    scrollbar-color: rgb(var(--line)) transparent;
   }
 
   ::-webkit-scrollbar {
@@ -45,9 +74,9 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #263041;
+    background: rgb(var(--line));
     border-radius: 8px;
-    border: 2px solid #0e1116;
+    border: 2px solid rgb(var(--bg));
   }
 }
 
@@ -80,8 +109,8 @@
 
   .bg-grid {
     background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      linear-gradient(to right, rgb(var(--ink) / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--ink) / 0.035) 1px, transparent 1px);
     background-size: 44px 44px;
   }
 

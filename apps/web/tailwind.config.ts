@@ -1,35 +1,41 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: "class",
-  content: ["./src/**/*.{ts,tsx}"],
+  content: ["./src/**/*.{ts,tsx}", "../../packages/ui/src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        bg: "#0E1116",
-        panel: "#151A22",
-        panel2: "#1B2130",
-        line: "#242C3A",
-        ink: "#E8EDF5",
-        muted: "#8B97AB",
-        accent: "#3B82F6",
-        up: "#22C55E",
-        down: "#EF4444",
-        gold: "#F5B942",
+        bg: "rgb(var(--bg) / <alpha-value>)",
+        panel: "rgb(var(--panel) / <alpha-value>)",
+        elevated: "rgb(var(--elevated) / <alpha-value>)",
+        panel2: "rgb(var(--elevated) / <alpha-value>)",
+        line: "rgb(var(--line) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        muted: "rgb(var(--muted) / <alpha-value>)",
+        primary: "rgb(var(--primary) / <alpha-value>)",
+        "primary-hover": "rgb(var(--primary-hover) / <alpha-value>)",
+        "primary-light": "rgb(var(--primary-light) / <alpha-value>)",
+        accent: "rgb(var(--primary) / <alpha-value>)",
+        up: "rgb(var(--up) / <alpha-value>)",
+        down: "rgb(var(--down) / <alpha-value>)",
+        loss: "rgb(var(--down) / <alpha-value>)",
+        success: "rgb(var(--up) / <alpha-value>)",
+        gold: "rgb(var(--gold) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       borderRadius: {
         xl2: "1rem",
       },
       boxShadow: {
         card: "0 1px 0 0 rgba(255,255,255,0.04) inset, 0 18px 40px -24px rgba(0,0,0,0.9)",
-        glow: "0 0 60px -20px rgba(59,130,246,0.55)",
+        glow: "0 0 60px -20px rgba(124,92,255,0.55)",
       },
       backgroundImage: {
         "grid-fade":
-          "radial-gradient(circle at 50% 0%, rgba(59,130,246,0.16), transparent 55%), radial-gradient(circle at 80% 100%, rgba(34,197,94,0.08), transparent 45%)",
+          "radial-gradient(circle at 50% 0%, rgba(124,92,255,0.16), transparent 55%), radial-gradient(circle at 80% 100%, rgba(34,201,151,0.08), transparent 45%)",
       },
       keyframes: {
         marquee: {

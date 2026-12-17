@@ -178,6 +178,9 @@ model User {
   verificationTokens    VerificationToken[]
   wallets               Wallet[]
   ledger                LedgerEntry[]
+  ledgerCashAccounts     LedgerCashAccount[]
+  journals              JournalEntry[]
+  simRefills            SimRefill[]
   trades                Trade[]
   deposits              Deposit[]
   withdrawals           Withdrawal[]
@@ -747,7 +750,73 @@ model OAuthAccount {
 }
 
 model BlockedCountry {
-  code        String   @id
-  reason      String?
-  createdAt   DateTime @default(now())
+  code String @id
+  reason String?
+  createdAt DateTime @default(now())
+}
+
+enum LedgerSide {
+  DEBIT
+  CREDIT
+}
+
+enum LedgerAccountKind {
+  USER
+  SYSTEM
+  INTERNAL
+}
+
+model LedgerCashAccount {
+  id          String            @id @default(cuid())
+  code        String            @unique
+  userId      String?
+  user        User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        LedgerAccountKind @default(USER)
+  currency    String            @default("USD")
+  normalSide  LedgerSide        @default(DEBIT)
+  metadata    Json?
+  createdAt   DateTime          @default(now())
+  postings    LedgerPosting[]
+
+  @@index([userId, currency])
+  @@index([code])
+}
+
+model JournalEntry {
+  id             String            @id @default(cuid())
+  idempotencyKey String            @unique
+  type           String
+  memo           String
+  refType        String?
+  refId          String?
+  userId         String?
+  user           User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime          @default(now())
+  postings       LedgerPosting[]
+
+  @@index([userId, createdAt])
+  @@index([refType, refId])
+}
+
+model LedgerPosting {
+  id        String         @id @default(cuid())
+  journalId String
+  journal   JournalEntry   @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  accountId String
+  account   LedgerCashAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  amount    BigInt // signed micro-units; debit positive, credit negative
+  createdAt DateTime       @default(now())
+
+  @@index([accountId])
+  @@index([journalId])
+}
+
+model SimRefill {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountMicros  BigInt
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

@@ -1,15 +1,17 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { ZodValidationPipe } from "../common/zod.pipe";
 import { CurrentUser, CurrentSession } from "../common/current-user.decorator";
 import { changePasswordSchema, profileUpdateSchema, settingsUpdateSchema } from "../auth/auth.dto";
 import { UsersService } from "./users.service";
 import { DemoService } from "../demo/demo.service";
+import { LedgerService } from "../ledger/ledger.service";
 
 @Controller("users")
 export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly demo: DemoService,
+    private readonly ledgerService: LedgerService,
   ) {}
 
   @Get("me")
@@ -59,5 +61,19 @@ export class UsersController {
   @Post("demo/reset")
   resetDemo(@CurrentUser("id") userId: string) {
     return this.demo.reset(userId);
+  }
+
+  @Post("demo/refill")
+  async refillDemo(
+    @CurrentUser("id") userId: string,
+    @Req() req: any,
+  ) {
+    const idempotencyKey = req.headers?.["idempotency-key"] as string | undefined;
+    return this.ledgerService.refill(userId, idempotencyKey);
+  }
+
+  @Get("me/wallet-ledger")
+  walletLedger(@CurrentUser("id") userId: string, @Query("limit") limit?: string) {
+    return this.ledgerService.walletLedger(userId, Number(limit ?? 20));
   }
 }

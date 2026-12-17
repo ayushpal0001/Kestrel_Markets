@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { SiteShell } from "@/components/layout/site-shell";
@@ -7,6 +7,12 @@ import { SiteShell } from "@/components/layout/site-shell";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
+});
+
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
   display: "swap",
 });
 
@@ -48,7 +54,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" dir="ltr">
-      <body className={`${inter.variable} font-sans`}>
+      <body className={`${inter.variable} ${mono.variable} font-sans`}>
         <Providers>
           <SiteShell>{children}</SiteShell>
         </Providers>

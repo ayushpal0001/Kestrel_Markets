@@ -3,20 +3,36 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "pnpm -F web dev",
-    "dev:api": "pnpm -F api start:dev",
+    "dev": "turbo run dev --parallel",
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "pnpm --filter api start:dev",
     "build": "node scripts/build.mjs",
-    "lint": "pnpm -r lint",
+    "build:web": "pnpm --filter web build",
+    "build:api": "pnpm --filter api build",
+    "lint": "turbo run lint",
+    "test": "pnpm --filter @kestrel/ledger test",
     "db:start": "pnpm -F api db:start",
     "db:stop": "pnpm -F api db:stop",
     "db:migrate": "pnpm -F api prisma:migrate",
     "db:seed": "pnpm -F api prisma:seed",
-    "db:reset": "pnpm -F api db:reset",
-    "dev:web": "pnpm --filter web dev",
-    "build:api": "pnpm --filter api build",
-    "build:web": "pnpm --filter web build"
+    "db:reset": "pnpm -F api db:reset"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6",
+    "turbo": "^2.11.15"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "argon2",
+      "esbuild",
+      "prisma",
+      "sharp"
+    ]
   },
   "engines": {
     "node": ">=20.11"
-  }
+  },
+  "packageManager": "pnpm@12.15.0"
 }

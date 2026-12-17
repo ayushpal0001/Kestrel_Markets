@@ -5,8 +5,8 @@ export function LogoMark(props: SVGProps<SVGSVGElement>) {
     <svg viewBox="0 0 40 40" fill="none" aria-hidden="true" {...props}>
       <defs>
         <linearGradient id="kestrel-mark" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#60A5FA" />
-          <stop offset="1" stopColor="#3B82F6" />
+          <stop stopColor="#7C5CFF" />
+                  <stop offset="1" stopColor="#A78BFA" />
         </linearGradient>
       </defs>
       <rect width="40" height="40" rx="12" fill="url(#kestrel-mark)" />

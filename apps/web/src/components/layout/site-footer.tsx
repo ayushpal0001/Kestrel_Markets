@@ -31,6 +31,9 @@ export function SiteFooter({ locale }: { locale: string }) {
 
   return (
     <footer className="border-t border-line bg-panel/60">
+      <div className="border-b border-down/25 bg-down/10 px-4 py-2 text-center text-[11px] font-semibold tracking-[0.12em] text-down">
+        SIMULATION - NO REAL MONEY · NOT LICENSED - SIMULATION
+      </div>
       <div className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6">
         <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
