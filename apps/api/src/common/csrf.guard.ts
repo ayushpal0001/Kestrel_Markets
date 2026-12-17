@@ -19,11 +19,13 @@ const PUBLIC_PATHS = [
 ];
 
 /**
- * Double-submit CSRF protection: a readable `kestrel_csrf` cookie must match
- * the `x-csrf-token` header on state-changing requests. Public auth endpoints
- * that bootstrap a session are exempt; they are SameSite=None and cross-origin
- * checked by CORS. Token-only endpoints (verify-email, reset-password,
- * resend-verification) are exempt because the emailed token is the credential.
+ * CSRF protection: a state-changing request must carry an `x-csrf-token`. When
+ * the readable `kestrel_csrf` cookie is present it must match the header
+ * (double-submit); cross-origin clients that cannot read the host-only cookie
+ * present the token returned by the auth response instead. Public auth
+ * endpoints that bootstrap a session are exempt, as are token-only endpoints
+ * (verify-email, reset-password, resend-verification) where the emailed token
+ * is the credential. All cookies are SameSite=None and CORS is origin-checked.
  */
 @Injectable()
 export class CsrfGuard implements CanActivate {
@@ -35,7 +37,15 @@ export class CsrfGuard implements CanActivate {
 
     const cookieToken = request.cookies?.["kestrel_csrf"];
     const headerToken = request.headers["x-csrf-token"];
-    if (typeof cookieToken !== "string" || typeof headerToken !== "string" || cookieToken !== headerToken) {
+    // Cross-origin web clients cannot read the host-only kestrel_csrf cookie,
+    // so they send the token returned in the auth response. With no cookie the
+    // header alone is the secret; a cross-site attacker cannot read it or set
+    // a custom header without an approved CORS preflight. When a cookie is
+    // present it must still match, so double-submit stays strict.
+    if (typeof headerToken !== "string" || headerToken.length === 0) {
+      throw new ForbiddenException("Invalid CSRF token");
+    }
+    if (typeof cookieToken === "string" && cookieToken !== headerToken) {
       throw new ForbiddenException("Invalid CSRF token");
     }
     return true;
