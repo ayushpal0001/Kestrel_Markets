@@ -15,7 +15,8 @@
     "db:stop": "pnpm -F api db:stop",
     "db:migrate": "pnpm -F api prisma:migrate",
     "db:seed": "pnpm -F api prisma:seed",
-    "db:reset": "pnpm -F api db:reset"
+    "db:reset": "pnpm -F api db:reset",
+    "start": "pnpm --filter api build && node apps/api/dist/main.js"
   },
   "devDependencies": {
     "sharp": "^0.35.6",
