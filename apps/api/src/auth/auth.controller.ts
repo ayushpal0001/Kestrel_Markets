@@ -54,8 +54,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.auth.register(body, metaFromRequest(req));
-    setSessionCookies(res, result.accessToken, result.refreshToken, randomToken(24));
-    return { user: result.user, devEmail: result.devEmail };
+    const csrfToken = randomToken(24);
+    setSessionCookies(res, result.accessToken, result.refreshToken, csrfToken);
+    return { user: result.user, csrfToken, devEmail: result.devEmail };
   }
 
   @Post("login")
@@ -66,15 +67,17 @@ export class AuthController {
   ) {
     const result = await this.auth.login(body, metaFromRequest(req));
     if ("mfaRequired" in result) return result;
-    setSessionCookies(res, result.accessToken, result.refreshToken, randomToken(24));
-    return { user: result.user };
+    const csrfToken = randomToken(24);
+    setSessionCookies(res, result.accessToken, result.refreshToken, csrfToken);
+    return { user: result.user, csrfToken };
   }
 
   @Post("refresh")
   async refresh(@Request() req: any, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.refresh(req.cookies?.["kestrel_rt"] ?? "", metaFromRequest(req));
-    setSessionCookies(res, result.accessToken, result.refreshToken, randomToken(24));
-    return { user: result.user };
+    const csrfToken = randomToken(24);
+    setSessionCookies(res, result.accessToken, result.refreshToken, csrfToken);
+    return { user: result.user, csrfToken };
   }
 
   @Post("logout")
@@ -118,8 +121,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.auth.mfaChallenge(body.mfaToken, body.code, metaFromRequest(req));
-    setSessionCookies(res, result.accessToken, result.refreshToken, randomToken(24));
-    return { user: result.user };
+    const csrfToken = randomToken(24);
+    setSessionCookies(res, result.accessToken, result.refreshToken, csrfToken);
+    return { user: result.user, csrfToken };
   }
 
   @UseGuards(JwtAuthGuard)

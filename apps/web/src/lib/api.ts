@@ -25,10 +25,23 @@ function extractMessage(payload: any): string {
   return `Request failed (${payload.statusCode ?? "unknown"})`;
 }
 
+// The API sets kestrel_csrf on its own origin, so a cross-origin web app
+// cannot read it. Auth responses now return the token instead; keep it in
+// memory and fall back to the cookie for same-origin deployments.
+let csrfToken: string | null = null;
+
 function getCsrfToken(): string {
+  if (csrfToken) return csrfToken;
   if (typeof document === "undefined") return "";
   const match = document.cookie.match(/(?:^|;\s*)kestrel_csrf=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : "";
+}
+
+function rememberCsrf(payload: any): any {
+  if (payload && typeof payload === "object" && typeof payload.csrfToken === "string") {
+    csrfToken = payload.csrfToken;
+  }
+  return payload;
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -64,14 +77,20 @@ function query(params: Record<string, string | number | undefined>): string {
 
 export const authApi = {
   register: (body: Record<string, unknown>) =>
-    apiFetch<{ user: User; devEmail?: string }>("/auth/register", { method: "POST", body: JSON.stringify(body) }),
-  login: (body: { email: string; password: string }) =>
-    apiFetch<{ user: User } | { mfaRequired: boolean; mfaToken: string; user: User }>("/auth/login", {
+    apiFetch<{ user: User; csrfToken: string; devEmail?: string }>("/auth/register", {
       method: "POST",
       body: JSON.stringify(body),
-    }),
+    }).then((payload) => rememberCsrf(payload)),
+  login: (body: { email: string; password: string }) =>
+    apiFetch<{ user: User; csrfToken: string } | { mfaRequired: boolean; mfaToken: string; user: User }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }).then((payload) => rememberCsrf(payload)),
   mfaVerify: (mfaToken: string, code: string) =>
-    apiFetch<{ user: User }>("/auth/mfa/verify", { method: "POST", body: JSON.stringify({ mfaToken, code }) }),
+    apiFetch<{ user: User; csrfToken: string }>("/auth/mfa/verify", {
+      method: "POST",
+      body: JSON.stringify({ mfaToken, code }),
+    }).then((payload) => rememberCsrf(payload)),
   forgotPassword: (email: string) => apiFetch<{ ok: boolean; devUrl?: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) =>
     apiFetch<{ ok: boolean }>("/auth/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
@@ -81,7 +100,7 @@ export const authApi = {
   mfaConfirm: (code: string) => apiFetch<{ ok: boolean }>("/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) }),
   mfaDisable: (password: string, code: string) =>
     apiFetch<{ ok: boolean }>("/auth/mfa/disable", { method: "POST", body: JSON.stringify({ password, code }) }),
-  logout: () => apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  logout: () => apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST" }).finally(() => { csrfToken = null; }),
   me: () => apiFetch<User>("/users/me"),
   sessions: () => apiFetch<Session[]>("/auth/sessions"),
   revokeSession: (id: string) => apiFetch<{ ok: boolean }>(`/auth/sessions/${id}`, { method: "DELETE" }),

@@ -12,6 +12,8 @@ const PUBLIC_PATHS = [
   "/api/auth/refresh",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
+  "/api/auth/verify-email",
+  "/api/auth/resend-verification",
   "/api/auth/mfa/verify",
   "/api/auth/google/callback",
 ];
@@ -19,8 +21,9 @@ const PUBLIC_PATHS = [
 /**
  * Double-submit CSRF protection: a readable `kestrel_csrf` cookie must match
  * the `x-csrf-token` header on state-changing requests. Public auth endpoints
- * that bootstrap the session are exempt; they are also SameSite=Lax and
- * origin-checked by the browser.
+ * that bootstrap a session are exempt; they are SameSite=None and cross-origin
+ * checked by CORS. Token-only endpoints (verify-email, reset-password,
+ * resend-verification) are exempt because the emailed token is the credential.
  */
 @Injectable()
 export class CsrfGuard implements CanActivate {
