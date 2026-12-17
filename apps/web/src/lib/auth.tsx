@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { authApi } from "./api";
+import { authApi, bootstrapCsrf } from "./api";
 import type { User } from "./types";
 
 interface AuthContextValue {
@@ -22,6 +22,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
+      await bootstrapCsrf();
       setUser(await authApi.me());
     } catch {
       setUser(null);

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, Request, UseGuards, Param, BadRequestException } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, Request, UseGuards, Param, BadRequestException, UnauthorizedException } from "@nestjs/common";
 import type { Response } from "express";
 import { env } from "../config/env";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
@@ -46,6 +46,20 @@ function clearSessionCookies(res: Response) {
 @Public()
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  /**
+   * Returns the double-submit token for cross-origin web clients, which cannot
+   * read the host-only kestrel_csrf cookie. Requires the session cookie; the
+   * token is useless without it and CORS limits who can read the response.
+   */
+  @Get("csrf")
+  async csrf(@Request() req: any) {
+    const token = req.cookies?.["kestrel_csrf"];
+    if (typeof token !== "string" || token.length === 0) {
+      throw new UnauthorizedException("No CSRF token");
+    }
+    return { csrfToken: token };
+  }
 
   @Post("register")
   async register(

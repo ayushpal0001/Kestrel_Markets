@@ -37,6 +37,22 @@ function getCsrfToken(): string {
   return match ? decodeURIComponent(match[1]) : "";
 }
 
+// Cross-origin web app: fetch the token from the API on boot when the in-memory
+// copy is gone (e.g. after a page reload). The endpoint needs the session cookie
+// and is CORS-restricted to the configured web origins.
+export async function bootstrapCsrf(): Promise<void> {
+  if (csrfToken) return;
+  try {
+    const response = await fetch(`${API_BASE}/api/auth/csrf`, { credentials: "include" });
+    if (response.ok) {
+      const payload = await response.json();
+      if (typeof payload?.csrfToken === "string") csrfToken = payload.csrfToken;
+    }
+  } catch {
+    // No session or network error; the next auth call will establish a token.
+  }
+}
+
 function rememberCsrf(payload: any): any {
   if (payload && typeof payload === "object" && typeof payload.csrfToken === "string") {
     csrfToken = payload.csrfToken;
@@ -101,6 +117,7 @@ export const authApi = {
   mfaDisable: (password: string, code: string) =>
     apiFetch<{ ok: boolean }>("/auth/mfa/disable", { method: "POST", body: JSON.stringify({ password, code }) }),
   logout: () => apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST" }).finally(() => { csrfToken = null; }),
+  csrf: bootstrapCsrf,
   me: () => apiFetch<User>("/users/me"),
   sessions: () => apiFetch<Session[]>("/auth/sessions"),
   revokeSession: (id: string) => apiFetch<{ ok: boolean }>(`/auth/sessions/${id}`, { method: "DELETE" }),
