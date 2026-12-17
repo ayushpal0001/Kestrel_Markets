@@ -1,29 +1,44 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-15.
+Read this first if resuming. Last updated: 2026-12-17.
 
 ## What this project is
 
-Kestrel Markets is a simulation-first trading platform: Next.js 15 App Router + TypeScript + Tailwind web app, NestJS 11 API, PostgreSQL, TradingView-style canvas chart, demo wallet, one-click UP/DOWN short-expiry trades with server-side settlement. Real money must remain off by default and behind licensing, KYC/AML, payment-provider and legal review.
+Kestrel Markets is a simulation-first platform combining (A) prediction markets with central order books and oracle resolution, (B) a crypto-style casino with provably fair original games, and (C) a sportsbook with simulated feeds, in one account and one wallet. Everything runs in SIMULATION MODE by default: 10,000 Play USD, virtual crypto balances, sandbox gateways, simulated price/odds/results and a mock game provider. Real money is behind `REAL_MONEY_ENABLED` (default false) plus per-product/per-country flags and stays off until licensing, payment/custody providers, KYC/AML and legal review are in place.
 
-## Current state
+## Current state (Phase 0 + Phase 1)
 
-- Working dir: `C:/Users/user/kestrel` (pnpm workspace: `apps/web`, `apps/api`).
-- Git repo initialized, clean tree, HEAD `47dfbc6` ("Save handoff: repo pushed, deployment paused"). Remote `origin` = https://github.com/ayushpal0001/Kestrel_Markets.git, main pushed; no host/CLI access (no Vercel/Railway/Fly login). Build passes; local API smoke test OK with real money off.
-- API and web builds pass (`pnpm build` via `scripts/build.mjs`; API via `pnpm --filter api build`).
-- API base `http://127.0.0.1:4000/api`; web `http://localhost:3000`. API binds `PORT` (default 4000) on `0.0.0.0`.
-- Local embedded PostgreSQL 19 on `127.0.0.1:5433` (role `kestrel`); data under `~/.kestrel-pg/data`. Seeded 46 assets, 3 demo users, 3 admins, content/tournaments. Seed dev credentials are in `apps/api/prisma/seed.ts` — do not echo them.
+- Working dir: `C:/Users/user/kestrel` — pnpm workspace with `apps/web` (Next.js 15 App Router + TS + Tailwind), `apps/api` (NestJS 11 + Prisma + PostgreSQL), and `packages/ledger`, `packages/shared`, `packages/ui`. Turborepo orchestrates `pnpm build`.
+- Phase 0 docs: `docs/PHASE0_PLAN.md` (plan, structure, domain, ADR list, risks), `docs/ADRs.md` (12 ADRs), `docs/DOMAIN_MODEL.md` (entities/relations/invariants/flows), `docs/API_SURFACE.md` (endpoint catalog).
+- Phase 1 foundation:
+  - `packages/ledger`: integer micro-unit money, idempotent journal posting, account helpers, balance aggregation, `assertConserved`; 8/8 vitest tests; `tsc` clean.
+  - `packages/shared`: zod money/ID/email/signup schemas; `tsc` clean.
+  - `packages/ui`: Button/Card/Badge/Input primitives + `cn`; `tsc` clean.
+  - Web design system: dark/light tokens in `globals.css`, Tailwind token mapping, Inter + JetBrains Mono, violet `#7C5CFF` logo/icon, PWA manifest/icons, original UI sounds in `public/audio`.
+  - App shell: top bar, product tabs (Markets/Sports/Casino), balance, Deposit, notifications, profile; collapsible left nav; right drawer (Chat/Live bets/Bet slip); global ⌘K/⌘Ctrl+K palette (window keydown, keyboard nav); mobile bottom nav; bottom-sheet placeholders; persistent simulation strips; account menu with refill; wallet & ledger page with balances/fiat toggle/refill/cooldown/rate-limit/ledger history; account overview link to wallet.
+  - API: `POST /users/demo/refill` (Idempotency-Key, 10-minute cooldown, 429) and `GET /users/me/wallet-ledger` (replays postings, returns `balanceAfter`), wired into `LedgerModule`. Prisma model `LedgerCashAccount` (enum `LedgerAccount` already existed); migration `20261217051550_add_double_entry_ledger` adds accounts/journal/postings/simRefills/relations.
+- Verified: `pnpm --filter @kestrel/ledger test` 8/8; `pnpm build` (turbo: api + web) passes; `pnpm --filter web build` passes; API refill/ledger verified over HTTP (201 balance 11,000; repeat 429; ledger `balanceAfter` correct). Production/API builds pass.
+- API `http://127.0.0.1:4000/api`; web `http://localhost:3000` (production build) or `http://localhost:3001` (dev). API binds `PORT` (default 4000) on `0.0.0.0`.
+- Local embedded PostgreSQL 19 on `127.0.0.1:5433` (role `kestrel`); data under `~/.kestrel-pg/data`. Seeded assets/users/content. Seed dev credentials are in `apps/api/prisma/seed.ts` — do not echo them.
 - `/api/health` returns `realMoneyEnabled:false`, `demoBalance:10000`, `simulatedPrices:true`.
-- Acceptance path verified through the real API: register 201 with $10,000 demo wallet; $10 UP / 30s / EUR/USD settles WIN with payout 17.8, wallet 10007.8; separate 6s trade settles LOSS with payout 0, wallet 9990. Ledger entries are written.
-- `/en`, `/en/terminal`, `/en/account`, `/en/assets`, `/en/signup`, `/en/login` return 200.
-- Production readiness patches in place: `COOKIE_SAME_SITE` (lax/none/strict), `trust proxy`, `PORT` support. API was rebuilt after these but the running dev process may still be on the old build; restart if testing.
+- `/en`, `/en/terminal`, `/en/account`, `/en/assets`, `/en/signup`, `/en/login`, `/en/account/wallet`, `/en/sports`, `/en/casino` return 200 (server-rendered shell; client auth/login is handled by the API session).
+
+## Environment gotchas
+
+- Windows shell: `terminal` runs bash/git-bash, not PowerShell; use POSIX syntax and forward-slash paths for native tools.
+- Do not use `pnpm --dir`/`pnpm --filter` for builds in this shell; use `scripts/build.mjs` or absolute `.bin` paths. `pnpm db:start` fails with `Access is denied.`; use `pnpm exec tsx scripts/postgres.ts start` from `apps/api`.
+- `apps/web/.next` is build output; mixing `next dev` (3001) and `next start` (3000) with stale `.next` causes chunk 404/`ENOENT ... routes-manifest.json` 500s. Clean `.next` and use one server per port.
+- Port conflicts: 3000/3001/4000 often held by orphaned `next dev`/`node` processes. Use `process_manage` to inspect/kill; start API with `CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001 node apps/api/dist/main.js` when testing dev on 3001.
+- Cookies are host-based: use one host consistently (all `localhost` or all `127.0.0.1`). Mixing them yields 401s. The API and web must share the same host for cookies.
+- `vision_analyze` was unavailable (model credits) in an earlier session; use DOM/text checks and HTTP.
+- Browser automation daemon can time out on heavy multi-step scripts; retry smaller scripts.
 
 ## Remaining real-money work (not built)
 
 - Cashier: deposits/withdrawals, provider adapter, webhooks, idempotency, reconciliation, fees/limits/statements.
 - KYC/AML: document upload/verification, status gating, admin review, expiry/refresh, audit.
 - Admin: RBAC, review queues, balance adjustments with reason, freeze/close, payout approval, audit viewer.
-- Durable settlement: BullMQ/Redis instead of the in-process 2s sweeper; idempotent workers, retries, dead-letter, multi-instance safety.
+- Durable settlement: BullMQ/Redis instead of the in-process sweeper; idempotent workers, retries, dead-letter, multi-instance safety.
 - Crypto gateway integration: provider account, test credentials, webhook secret, addresses/confirmations, sweeps/custody, refunds/reconciliation.
 - Ops: backups/restore drills, monitoring/alerting, rate limiting/WAF, secret rotation, incident response, pen test.
 
@@ -34,24 +49,28 @@ Kestrel Markets is a simulation-first trading platform: Next.js 15 App Router + 
 - Payment chosen by user: crypto payment gateway.
 - User said licensing/legal sign-off is ready; KYC provider/approach still needs confirmation.
 - User wants to be asked before payment platforms are connected; keep real money off until credentials are in the platform secret manager, never chat.
+- Product scope is the full two-product-family platform (markets + casino/sportsbook), not just the original Up/DOWN app; this build is a foundation toward it.
 
 ## Handoff docs
 
 - `DEPLOY.md` — Vercel + Railway/Render/Fly setup, env vars, smoke tests, rollback.
 - `REAL_MONEY_READINESS.md` — blockers, staged enablement plan, crypto gateway requirements, legal notes.
+- `README.md` — current Phase 0/1 status, API endpoints, verification and limitations.
 
-## Paused state (2026-12-15)
+## Paused state
 
-- Repo pushed and clean (47dfbc6). Build passes; local API smoke test OK with real money off.
-- Deployment not started: no Vercel/Railway/Fly access. User asked to save and return.
+- Repo has uncommitted Phase 0/1 work (packages, docs, ledger migration, wallet/refill endpoints, design tokens, shell/wallet UI). Commit before handoff.
+- Builds pass locally. Deployment not started: no Vercel/Railway/Fly access. Real money off.
 
 ## Next steps
 
-1. Resume: `git status`, read `DEPLOY.md`/`REAL_MONEY_READINESS.md`. Remote is set and main is pushed; host/CLI access is the only missing piece — or continue building cashier/KYC/admin locally.
-2. Connect Vercel (`apps/web`) and Railway/Render/Fly API; deploy with `REAL_MONEY_ENABLED=false`.
-3. Ask which crypto gateway (Coinbase Commerce, NowPayments, BTCPay, Crypto.com Pay, other) and have the user connect test credentials/webhook in the platform secret manager.
-4. Build cashier → KYC → admin → durable settlement, test in test mode, then staged enablement.
-5. Optional cleanup: remove `[settle]` debug logs in `apps/api/src/trading/trading.service.ts` and the unused `Meta` import in `apps/web/src/lib/api.ts` if still present; add automated/API tests and Playwright.
+1. Commit Phase 0/1 (`git add -A && git commit -m "..."`).
+2. Phase 2: prediction markets MVP — market/event/outcome schema, order book + matching engine service, trade ticket, positions/history, admin resolution/redemption. Keep ledger as source of truth; extend `@kestrel/ledger` with Wager/settlement helpers.
+3. Phase 3: casino fair package, shared bet panel, Dice/Limbo/Mines/Plinko/Crash, live bets feed.
+4. Phase 4: sportsbook simulated feeds, bet slip, settlement/cash-out, trader tools.
+5. Phase 5: VIP/rakeback/promotions/chat/affiliates/slots mock provider.
+6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
+7. Then deploy with `REAL_MONEY_ENABLED=false`; ask before connecting any payment platform.
 
 ## Build/run
 
@@ -60,9 +79,10 @@ pnpm install
 pnpm --filter api exec tsx scripts/postgres.ts start
 pnpm --filter api prisma:migrate
 pnpm --filter api prisma:seed
-pnpm build
-node apps/api/dist/main.js
-pnpm --filter web dev
+pnpm build                     # turbo: api (prisma generate + nest build) + web build
+node apps/api/dist/main.js     # API on :4000
+pnpm --filter web dev          # web on :3001 if using next dev -p 3001
+pnpm --filter @kestrel/ledger test
 ```
 
 Do not use `pnpm --dir`/`pnpm --filter` for builds in this Windows shell; use `scripts/build.mjs` or absolute `.bin` paths. `pnpm db:start` fails with `Access is denied.`; run `pnpm exec tsx scripts/postgres.ts start` from `apps/api`.

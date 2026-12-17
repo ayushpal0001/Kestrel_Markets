@@ -12,8 +12,6 @@ A simulation-first platform combining prediction markets (UP/DOWN and outcome sh
 - Design system: dark/light tokens (`--bg #0A0E17`, `--panel #121929`, `--elevated #1A2236`, `--primary #7C5CFF`, up `#22C997`, down `#F0506E`, VIP gold `#F5B942`), Inter + JetBrains Mono, violet logo/icon, PWA manifest with icons, and original UI sounds in `public/audio` used by wallet actions.
 - App shell: top bar with logo, product tabs (Markets / Sports / Casino), balance, Deposit, notifications, profile; collapsible left nav; collapsible right drawer (Chat / Live bets / Bet slip); global ⌘K/⌘Ctrl+K search palette with keyboard navigation; mobile bottom nav and bottom-sheet trade ticket/bet slip placeholders; persistent "SIMULATION - no real money" header/footer strips; installable PWA.
 - Account area: account overview, wallet & ledger (balances by currency, fiat toggle, refill button with cooldown/rate-limit handling, full ledger history, audit fields), profile/settings, sessions, MFA, password reset, TOTP.
-- Public marketing site in English (with Arabic/RTL-ready routes): landing, assets & conditions, account types, deposits & withdrawals, education hub, tournaments, affiliate, help, about, contact, terms, privacy, risk disclosure, AML/KYC.
-- Auth: signup, login, email verification (dev link), password reset/request, TOTP enrollment/confirm/disable, session list/revoke, profile/settings, demo balance reset.
 - Demo trading: server-side geometric Brownian motion price simulator, persisted ticks/candles, idempotent trade placement with server-locked entry/expiry, ledger-backed settlement, terminal with chart, UP/DOWN ticket, countdown, open trades, result modal and history with CSV export.
 
 ### Phase 0 / Phase 1 files
@@ -149,7 +147,7 @@ Verified example: three demo trades settled (two $5 wins, one $10 win) with payo
 
 - Redis/BullMQ and Socket.IO are not wired yet; settlement uses an in-process sweeper, and the terminal polls. This is fine for single-instance demo deployment, not multi-instance scale.
 - Admin back office, KYC upload/review, sandbox cashier/deposit/withdrawal endpoints, tournaments/referral/leaderboard APIs, support tickets and CMS are not implemented yet (some informational pages exist).
-- No automated test suite or Playwright e2e yet; verification so far is build + API integration checks.
+- No end-to-end suite yet; the ledger package has 8 passing unit tests, and API refill/ledger behaviour was verified over HTTP. Playwright and load tests are next.
 - Rate limiting, WAF, encrypted PII at rest and a full OWASP review are still to be completed.
 - The website is English-first; Arabic routes exist as RTL scaffolding, not full translations.
 
