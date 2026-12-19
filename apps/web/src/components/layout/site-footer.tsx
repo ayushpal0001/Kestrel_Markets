@@ -4,7 +4,7 @@ import { Logo } from "@/components/brand/logo";
 import { getDictionary } from "@/lib/dictionary";
 
 const productLinks = [
-  { label: "Markets", href: "assets" },
+  { label: "Markets", href: "markets" },
   { label: "Account types", href: "account-types" },
   { label: "Deposits & withdrawals", href: "deposits" },
   { label: "Education", href: "education" },

@@ -12,3 +12,4 @@ data/
 prisma/*.db
 prisma/*.db-journal
 .DS_Store
+apps/web/tsconfig.tsbuildinfo

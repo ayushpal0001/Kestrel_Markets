@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 type Tab = "markets" | "sports" | "casino" | "slip" | "account";
 
 const items: { id: Tab; label: string; href: string | null; icon: typeof BarChart3 }[] = [
-  { id: "markets", label: "Markets", href: "/assets", icon: BarChart3 },
+  { id: "markets", label: "Markets", href: "/markets", icon: BarChart3 },
   { id: "sports", label: "Sports", href: "/sports", icon: Trophy },
   { id: "casino", label: "Casino", href: "/casino", icon: Gamepad2 },
   { id: "slip", label: "Slip", href: null, icon: BookOpen },

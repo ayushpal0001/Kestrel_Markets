@@ -9,3 +9,8 @@ export const CurrentUser = createParamDecorator((data: string | undefined, ctx: 
 export const CurrentSession = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
   return ctx.switchToHttp().getRequest().session;
 });
+
+export const CurrentAdmin = createParamDecorator((data: string | undefined, ctx: ExecutionContext) => {
+  const admin = ctx.switchToHttp().getRequest().admin;
+  return data ? admin?.[data] : admin;
+});

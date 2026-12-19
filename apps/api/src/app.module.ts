@@ -8,6 +8,8 @@ import { UsersModule } from "./users/users.module";
 import { AssetsModule } from "./assets/assets.module";
 import { HealthModule } from "./health/health.module";
 import { TradingModule } from "./trading/trading.module";
+import { MarketsModule } from "./markets/markets.module";
+import { AdminModule } from "./admin/admin.module";
 import { JwtAuthGuard } from "./common/jwt-auth.guard";
 
 @Module({
@@ -20,6 +22,8 @@ import { JwtAuthGuard } from "./common/jwt-auth.guard";
     AssetsModule,
     HealthModule,
     TradingModule,
+    MarketsModule,
+    AdminModule,
   ],
   providers: [
     {

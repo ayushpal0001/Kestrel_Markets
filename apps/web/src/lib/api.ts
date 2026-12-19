@@ -1,4 +1,17 @@
-import type { Asset, LedgerEntry, Meta, Session, Trade, User, WalletLedgerEntry } from "./types";
+import type {
+  Asset,
+  LedgerEntry,
+  Market,
+  MarketOrder,
+  MarketPosition,
+  Meta,
+  OrderSide,
+  OrderType,
+  Session,
+  Trade,
+  User,
+  WalletLedgerEntry,
+} from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -146,4 +159,22 @@ export const assetsApi = {
       `/assets${query({ category: params.category, query: params.query, otc: params.otc ? "true" : undefined, limit: params.limit ?? 100 })}`,
     ),
   meta: () => apiFetch<Meta>("/meta"),
+};
+
+export const marketsApi = {
+  list: (params: { status?: string; category?: string; query?: string; limit?: number } = {}) =>
+    apiFetch<Market[]>(
+      `/markets${query({ status: params.status, category: params.category, query: params.query, limit: params.limit ?? 50 })}`,
+    ),
+  get: (slug: string) => apiFetch<Market>(`/markets/${encodeURIComponent(slug)}`),
+  getMine: (slug: string) => apiFetch<Market>(`/markets/${encodeURIComponent(slug)}/my`),
+  place: (
+    slug: string,
+    body: { outcomeId: string; side: OrderSide; type: OrderType; amount: number; price?: number; idempotencyKey: string },
+  ) => apiFetch<MarketOrder>(`/markets/${encodeURIComponent(slug)}/orders`, { method: "POST", body: JSON.stringify(body) }),
+  cancel: (orderId: string) => apiFetch<MarketOrder>(`/orders/${orderId}`, { method: "DELETE" }),
+  orders: (status: "open" | "all" = "open") =>
+    apiFetch<MarketOrder[]>(`/orders${status === "all" ? "?status=all" : ""}`),
+  positions: (marketId?: string) =>
+    apiFetch<MarketPosition[]>(`/positions${marketId ? `?marketId=${marketId}` : ""}`),
 };

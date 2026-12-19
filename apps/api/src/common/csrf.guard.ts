@@ -16,6 +16,7 @@ const PUBLIC_PATHS = [
   "/api/auth/resend-verification",
   "/api/auth/mfa/verify",
   "/api/auth/google/callback",
+  "/api/admin/",
 ];
 
 /**

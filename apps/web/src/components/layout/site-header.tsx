@@ -26,7 +26,7 @@ import { AccountMenu } from "./account-menu";
 import { NotificationsMenu } from "./notifications-menu";
 
 const products = [
-  { href: "/assets", label: "Markets", icon: BarChart3 },
+  { href: "/markets", label: "Markets", icon: BarChart3 },
   { href: "/sports", label: "Sports", icon: Trophy },
   { href: "/casino", label: "Casino", icon: LayoutGrid },
 ];
@@ -56,7 +56,7 @@ export function SiteHeader({
 
   const hrefFor = (suffix: string) => `/${locale}/${suffix}`;
   const activeProduct = (suffix: string) =>
-    pathname?.includes(suffix) || (suffix === "/assets" && pathname === `/${locale}`);
+    pathname?.includes(suffix) || (suffix === "/markets" && pathname === `/${locale}`);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-bg/90 backdrop-blur-xl">

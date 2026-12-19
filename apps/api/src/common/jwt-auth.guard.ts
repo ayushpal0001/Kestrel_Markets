@@ -38,6 +38,8 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException("Invalid or expired session");
     }
 
+    if (!payload.sid) throw new UnauthorizedException("Invalid or expired session");
+
     const session = await this.prisma.session.findUnique({
       where: { id: payload.sid },
       include: { user: { include: { mfa: true } } },

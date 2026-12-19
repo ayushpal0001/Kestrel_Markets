@@ -151,3 +151,110 @@ export interface ApiErrorBody {
   statusCode?: number;
   issues?: { path: string; message: string }[];
 }
+
+export type MarketCategory = "CRYPTO" | "FOREX" | "COMMODITY" | "STOCK" | "INDEX" | "SPORTS" | "OTHER";
+export type MarketStatus = "OPEN" | "CLOSED" | "RESOLVED" | "CANCELLED";
+export type OrderSide = "BUY" | "SELL";
+export type OrderType = "LIMIT" | "MARKET";
+export type OrderStatus = "OPEN" | "PARTIALLY_FILLED" | "FILLED" | "CANCELLED";
+
+export interface MarketOutcome {
+  id: string;
+  label: string;
+  ordinal: number;
+  price: number | null;
+  lastPrice: number | null;
+  bestBid: number | null;
+  bestAsk: number | null;
+  volume: string;
+  openOrders: number;
+}
+
+export interface MarketBookLevel {
+  price: number;
+  amount: number;
+}
+
+export interface MarketBook {
+  bids: MarketBookLevel[];
+  asks: MarketBookLevel[];
+}
+
+export interface MarketTrade {
+  id: string;
+  price: number;
+  amount: number;
+  shares: number;
+  outcomeId: string;
+  outcomeLabel: string;
+  side: OrderSide;
+  yours: boolean;
+  user: string;
+  createdAt: string;
+}
+
+export interface MarketOrderFill {
+  id: string;
+  price: number;
+  amount: number;
+  shares: number;
+  makerOrderId: string;
+  outcomeId: string;
+  createdAt: string;
+}
+
+export interface MarketOrder {
+  id: string;
+  marketId: string;
+  marketSlug?: string;
+  marketTitle?: string;
+  outcomeId: string;
+  outcomeLabel: string;
+  side: OrderSide;
+  type: OrderType;
+  price: number | null;
+  amount: number;
+  filledAmount: number;
+  sharesFilled: number;
+  remainingAmount: number;
+  status: OrderStatus;
+  idempotencyKey: string;
+  createdAt: string;
+  updatedAt: string;
+  fills?: MarketOrderFill[];
+}
+
+export interface MarketPosition {
+  marketId: string;
+  marketSlug?: string;
+  marketTitle?: string;
+  marketStatus?: MarketStatus;
+  endTime?: string;
+  outcomeId: string;
+  outcomeLabel?: string;
+  shares: number;
+  netCost: number;
+  value: number;
+  unrealized: number;
+  settled: boolean;
+  payout: number;
+}
+
+export interface Market {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  category: MarketCategory;
+  status: MarketStatus;
+  endTime: string;
+  resolvedOutcomeId: string | null;
+  resolvedAt?: string | null;
+  resolutionSource?: string | null;
+  book: Record<string, MarketBook>;
+  outcomes: MarketOutcome[];
+  trades: MarketTrade[];
+  myOrders: MarketOrder[];
+  positions: MarketPosition[];
+  volume: number;
+}

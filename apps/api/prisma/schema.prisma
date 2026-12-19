@@ -74,6 +74,40 @@ enum TradeOutcome {
   TIE
 }
 
+enum MarketStatus {
+  OPEN
+  CLOSED
+  RESOLVED
+  CANCELLED
+}
+
+enum MarketCategory {
+  CRYPTO
+  FOREX
+  COMMODITY
+  STOCK
+  INDEX
+  SPORTS
+  OTHER
+}
+
+enum OrderSide {
+  BUY
+  SELL
+}
+
+enum OrderType {
+  LIMIT
+  MARKET
+}
+
+enum OrderStatus {
+  OPEN
+  PARTIALLY_FILLED
+  FILLED
+  CANCELLED
+}
+
 enum AssetCategory {
   FOREX
   CRYPTO
@@ -102,6 +136,9 @@ enum LedgerType {
   ADJUSTMENT
   REFERRAL_COMMISSION
   BONUS
+  MARKET_ORDER
+  MARKET_REDEEM
+  MARKET_REFUND
 }
 
 enum DepositStatus {
@@ -182,6 +219,7 @@ model User {
   journals              JournalEntry[]
   simRefills            SimRefill[]
   trades                Trade[]
+  orders                Order[]
   deposits              Deposit[]
   withdrawals           Withdrawal[]
   kycSubmission         KycSubmission?
@@ -735,6 +773,96 @@ model AdminAccount {
   lastLoginAt   DateTime?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+
+  resolvedMarkets Market[] @relation("MarketResolver")
+}
+
+model Market {
+  id                String       @id @default(cuid())
+  slug              String       @unique
+  title             String
+  description       String?
+  category          MarketCategory
+  status            MarketStatus @default(OPEN)
+  endTime           DateTime
+  resolvedOutcomeId String?
+  resolvedById      String?
+  resolvedAt        DateTime?
+  resolutionSource  String?
+  createdBy         String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  outcomes       MarketOutcome[]
+  orders         Order[]
+  fills          OrderFill[]
+  resolvedBy     AdminAccount?  @relation("MarketResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, endTime])
+  @@index([category])
+}
+
+model MarketOutcome {
+  id        String   @id @default(cuid())
+  marketId  String
+  market    Market   @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  label     String
+  ordinal   Int
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  orders Order[] @relation("OrderOutcome")
+  fills  OrderFill[] @relation("FillOutcome")
+
+  @@unique([marketId, ordinal])
+  @@index([marketId])
+}
+
+model Order {
+  id             String       @id @default(cuid())
+  marketId       String
+  market         Market       @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outcomeId      String
+  outcome        MarketOutcome @relation("OrderOutcome", fields: [outcomeId], references: [id], onDelete: Cascade)
+  side           OrderSide
+  type           OrderType
+  price          Decimal?     @db.Decimal(5, 2)
+  amount         Decimal      @db.Decimal(18, 2)
+  filledAmount   Decimal      @default(0) @db.Decimal(18, 2)
+  sharesFilled   Decimal      @default(0) @db.Decimal(18, 6)
+  status         OrderStatus  @default(OPEN)
+  idempotencyKey String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  takerFills OrderFill[] @relation("TakerOrder")
+  makerFills OrderFill[] @relation("MakerOrder")
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, status, createdAt])
+  @@index([marketId, outcomeId, side, status])
+}
+
+model OrderFill {
+  id             String   @id @default(cuid())
+  marketId       String
+  market         Market   @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  outcomeId      String
+  outcome        MarketOutcome @relation("FillOutcome", fields: [outcomeId], references: [id], onDelete: Cascade)
+  takerOrderId   String
+  takerOrder     Order    @relation("TakerOrder", fields: [takerOrderId], references: [id], onDelete: Cascade)
+  makerOrderId   String
+  makerOrder     Order    @relation("MakerOrder", fields: [makerOrderId], references: [id], onDelete: Cascade)
+  price          Decimal  @db.Decimal(5, 2)
+  amount         Decimal  @db.Decimal(18, 2)
+  shares         Decimal  @db.Decimal(18, 6)
+  createdAt      DateTime @default(now())
+
+  @@unique([takerOrderId, makerOrderId])
+  @@index([marketId, createdAt])
+  @@index([outcomeId])
 }
 
 model OAuthAccount {

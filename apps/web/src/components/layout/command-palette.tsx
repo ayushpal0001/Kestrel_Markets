@@ -14,7 +14,8 @@ interface PageItem {
 }
 
 const pages: PageItem[] = [
-  { key: "markets", label: "Markets", href: "/assets", group: "Products" },
+  { key: "markets", label: "Markets", href: "/markets", group: "Products" },
+  { key: "terminal", label: "Trading terminal", href: "/terminal", group: "Pages" },
   { key: "sports", label: "Sportsbook", href: "/sports", group: "Products" },
   { key: "casino", label: "Casino", href: "/casino", group: "Products" },
   { key: "account", label: "Demo account", href: "/account", group: "Pages" },
