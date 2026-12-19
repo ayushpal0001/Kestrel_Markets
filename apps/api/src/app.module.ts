@@ -9,6 +9,7 @@ import { AssetsModule } from "./assets/assets.module";
 import { HealthModule } from "./health/health.module";
 import { TradingModule } from "./trading/trading.module";
 import { MarketsModule } from "./markets/markets.module";
+import { CasinoModule } from "./casino/casino.module";
 import { AdminModule } from "./admin/admin.module";
 import { JwtAuthGuard } from "./common/jwt-auth.guard";
 
@@ -23,6 +24,7 @@ import { JwtAuthGuard } from "./common/jwt-auth.guard";
     HealthModule,
     TradingModule,
     MarketsModule,
+    CasinoModule,
     AdminModule,
   ],
   providers: [

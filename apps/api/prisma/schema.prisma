@@ -139,6 +139,8 @@ enum LedgerType {
   MARKET_ORDER
   MARKET_REDEEM
   MARKET_REFUND
+  CASINO_STAKE
+  CASINO_WIN
 }
 
 enum DepositStatus {
@@ -224,6 +226,8 @@ model User {
   withdrawals           Withdrawal[]
   kycSubmission         KycSubmission?
   settings              UserSetting?
+  casinoSeeds          CasinoSeed[]
+  casinoRounds         CasinoRound[]
   tickets               Ticket[]
   referral              Referral?
   tournamentParticipants TournamentParticipant[]
@@ -305,6 +309,54 @@ model LedgerEntry {
 
   @@index([userId, createdAt])
   @@index([refType, refId])
+}
+
+enum CasinoGame {
+  DICE
+  LIMBO
+  MINES
+  PLINKO
+  CRASH
+}
+
+/// Per-player seed pair. The server seed is generated once and only its hash is
+/// committed before play; the seed itself travels with the settled round so the
+/// result can be recomputed offline.
+model CasinoSeed {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serverSeed     String
+  serverSeedHash String
+  clientSeed     String   @default("")
+  nonce          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId])
+}
+
+/// One settled casino round. `serverSeed` is revealed with the round; the hash
+/// was committed before the bet, so the outcome cannot be changed afterwards.
+model CasinoRound {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game           CasinoGame
+  betCents       Int
+  payoutCents    Int
+  multiplier     Float
+  won            Boolean
+  result         Json
+  clientSeed     String
+  nonce          Int
+  serverSeed     String
+  serverSeedHash String
+  idempotencyKey String
+  createdAt      DateTime   @default(now())
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
 }
 
 model Asset {

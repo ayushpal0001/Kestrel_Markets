@@ -258,3 +258,40 @@ export interface Market {
   positions: MarketPosition[];
   volume: number;
 }
+
+export type CasinoGameId = "DICE" | "LIMBO" | "MINES" | "PLINKO" | "CRASH";
+
+export interface CasinoRound {
+  id: string;
+  game: CasinoGameId;
+  bet: number;
+  payout: number;
+  multiplier: number;
+  won: boolean;
+  result: Record<string, unknown>;
+  clientSeed: string;
+  nonce: number;
+  serverSeedHash: string;
+  serverSeed: string;
+  createdAt: string;
+  idempotent?: boolean;
+}
+
+export interface ProvablyFairRound {
+  id: string;
+  game: string;
+  serverSeed: string;
+  clientSeed: string;
+  nonce: number;
+  serverSeedHash: string;
+}
+
+export interface ProvablyFair {
+  algorithm: string;
+  message: string;
+  serverSeedHash: string | null;
+  clientSeed: string;
+  nonce: number;
+  serverSeedRevealedWithRound: boolean;
+  previousRound: ProvablyFairRound | null;
+}

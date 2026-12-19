@@ -1,89 +1,126 @@
 import type { Metadata } from "next";
-import { ArrowRight, Headphones, LockKeyhole, RotateCcw, Sparkles, Timer, Wallet } from "lucide-react";
 import Link from "next/link";
-import { ContentPage } from "@/components/content/content-page";
-import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = {
   title: "Casino",
-  description: "Original provably-fair casino games, shared bet panel, auto-bet and a mock provider.",
+  description:
+    "Original provably-fair casino games: Dice, Limbo, Mines, Plinko and Crash with a shared bet panel, demo wallet and verifiable seeds.",
 };
 
-export default function CasinoPage() {
+const GAMES = [
+  {
+    slug: "dice",
+    id: "DICE",
+    name: "Dice",
+    blurb: "Pick under or over a target from 2% to 98%. The payout is 99 divided by your win chance.",
+    rtp: "99.00%",
+  },
+  {
+    slug: "limbo",
+    id: "LIMBO",
+    name: "Limbo",
+    blurb: "Pick a multiplier from 1.01x to 1000x. You win when the roll reaches it.",
+    rtp: "99.00%",
+  },
+  {
+    slug: "mines",
+    id: "MINES",
+    name: "Mines",
+    blurb: "Clear up to 22 cells on a 5x5 grid while avoiding 3 to 15 buried mines.",
+    rtp: "98.00%",
+  },
+  {
+    slug: "plinko",
+    id: "PLINKO",
+    name: "Plinko",
+    blurb: "Drop a ball down an 8-row board and land in one of 9 payout buckets.",
+    rtp: "97.34%",
+  },
+  {
+    slug: "crash",
+    id: "CRASH",
+    name: "Crash",
+    blurb: "Set an auto cash-out. The round busts if the crash point is below it.",
+    rtp: "99.00%",
+  },
+];
+
+export default function CasinoLobbyPage() {
   return (
-    <ContentPage
-      locale="en"
-      eyebrow="Casino · Phase 3"
-      title="Original casino games with fair seeds and server-authoritative outcomes."
-      intro="Dice, Limbo, Crash, Plinko, Mines, Keno, Hi-Lo, Coin Flip, Wheel, Tower, Roulette and Blackjack. House edge is configurable per game, with a 1% default within admin policy. Slots and live tables arrive through the provider adapter."
-      backHref="/assets"
-    >
+    <div className="mx-auto max-w-6xl px-4 py-10 lg:px-8">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="gold">ORIGINALS</Badge>
-        <Badge>Mock provider</Badge>
-        <Badge>Provably fair</Badge>
-        <Badge>Server authoritative</Badge>
+        <span className="rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-gold">
+          Originals
+        </span>
+        <span className="rounded-full border border-line bg-panel2 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+          Provably fair
+        </span>
+        <span className="rounded-full border border-line bg-panel2 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+          Simulation mode
+        </span>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { icon: Sparkles, title: "Dice / Limbo", body: "Curve-based outcomes with a shared bet panel, manual and auto modes." },
-          { icon: Timer, title: "Crash", body: "Server-driven rounds with a betting window, ticking multiplier and server-time cash-out." },
-          { icon: LockKeyhole, title: "Mines / Plinko", body: "Stateful games persist and resume after refresh or crash." },
-          { icon: RotateCcw, title: "Verification", body: "Server-seed hash committed before play, client seed, nonce and a standalone verifier." },
-        ].map(({ icon: Icon, title, body }) => (
-          <div key={title} className="rounded-2xl border border-line bg-panel p-5">
-            <Icon className="h-5 w-5 text-gold" />
-            <h2 className="mt-3 text-sm font-semibold text-ink">{title}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted">{body}</p>
-          </div>
+      <h1 className="mt-4 text-3xl font-semibold text-ink">Original casino games</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+        Five server-authoritative games with a shared bet panel and one demo wallet. Every round is derived from an
+        HMAC-SHA256 seed commitment that the client can recompute after the round.
+      </p>
+
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {GAMES.map((game) => (
+          <Link
+            key={game.slug}
+            href={`/en/casino/${game.slug}`}
+            className="group rounded-2xl border border-line bg-panel p-5 transition-colors hover:border-primary-light/40"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-ink group-hover:text-primary-light">{game.name}</h2>
+              <span className="font-mono text-xs text-muted">{game.rtp} RTP</span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{game.blurb}</p>
+            <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary-light">
+              Play {game.name}
+              <span aria-hidden>→</span>
+            </span>
+          </Link>
         ))}
-      </section>
+      </div>
 
-      <section className="rounded-2xl border border-line bg-panel p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge>Dice</Badge>
-          <Badge>Limbo</Badge>
-          <Badge>Crash</Badge>
-          <Badge>Plinko</Badge>
-          <Badge>Mines</Badge>
-          <Badge>Keno</Badge>
-          <Badge>Hi-Lo</Badge>
-          <Badge>Coin Flip</Badge>
-          <Badge>Wheel</Badge>
-          <Badge>Tower</Badge>
-          <Badge>Roulette</Badge>
-          <Badge>Blackjack</Badge>
-        </div>
-        <h2 className="mt-4 text-lg font-semibold text-ink">Shared bet panel, separate game logic</h2>
-        <ul className="mt-3 grid gap-2 text-sm leading-relaxed text-muted sm:grid-cols-2">
-          <li>Amount with half/double/max, currency, manual/auto tabs and profit-on-win preview.</li>
-          <li>Auto-bet with on-win/on-loss adjustments and stop-profit/stop-loss/max-bets.</li>
-          <li>Turbo/animation toggles, sound, hotkeys, max bet/payout caps and round history.</li>
-          <li>Provably fair: server seed hash committed before play, editable client seed, incrementing nonce, HMAC-SHA256 outcomes and seed rotation with previous-seed reveal.</li>
-          <li>Monte-Carlo tests verify observed RTP against the documented value per game.</li>
-          <li>Live bets feed with all/high-rollers/big-wins filters and a hide-my-bets privacy toggle.</li>
-        </ul>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-        <div className="rounded-2xl border border-gold/20 bg-gold/5 p-6">
-          <div className="flex items-center gap-2 text-gold">
-            <Wallet className="h-4 w-4" />
-            <h2 className="text-sm font-semibold">One wallet, one limits stack</h2>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            Casino bets use the same simulation wallet and the same daily loss, wager and session limits as Markets and Sports. Never offered to self-excluded or limit-flagged users.
+      <section className="mt-10 grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="rounded-2xl border border-line bg-panel p-6">
+          <h2 className="text-base font-semibold text-ink">How the fairness works</h2>
+          <ol className="mt-3 space-y-3 text-sm leading-relaxed text-muted">
+            <li>
+              <span className="font-medium text-ink">Commit.</span> The server creates a per-player seed pair and
+              publishes the SHA-256 of its server seed before you bet. The client seed and a starting nonce are
+              part of the commitment.
+            </li>
+            <li>
+              <span className="font-medium text-ink">Derive.</span> Each round uses{" "}
+              <span className="font-mono text-[11px]">HMAC-SHA256(serverSeed, clientSeed + ":" + nonce)</span>. The
+              game math turns that hash into the outcome. The nonce increments per round.
+            </li>
+            <li>
+              <span className="font-medium text-ink">Reveal.</span> The settled round stores the server seed. The
+              casino panel hashes it back to the committed hash, recomputes the outcome, and compares the win,
+              multiplier and payout with the stored result.
+            </li>
+          </ol>
+          <p className="mt-3 text-xs leading-relaxed text-muted">
+            Changing the client seed resets the nonce, so a new seed pair starts from nonce zero. The server never
+            sees the client seed before you commit it to a round.
           </p>
         </div>
-        <div className="rounded-2xl border border-line bg-panel p-6">
-          <h2 className="text-sm font-semibold text-ink">Slots & live casino</h2>
-          <p className="mt-1 text-xs text-muted">A GameProvider seam with a seamless-wallet pattern, a mock provider with 6–8 original demo slots and virtual dealer tables. Real aggregators are stubs, disabled by default.</p>
-          <Link href="/en/help" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary-light">
-            Read the fairness and demo notes <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+
+        <div className="rounded-2xl border border-gold/20 bg-gold/5 p-6">
+          <h2 className="text-sm font-semibold text-ink">One wallet, simulation mode</h2>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            Bets use the same demo wallet as the markets. Real money is disabled:{" "}
+            <span className="font-mono text-[11px]">REAL_MONEY_ENABLED=false</span>, balances are virtual, and every
+            outcome is simulated. No cash out, deposits or withdrawals are available in this build.
+          </p>
         </div>
       </section>
-    </ContentPage>
+    </div>
   );
 }
