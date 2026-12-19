@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-17.
+Read this first if resuming. Last updated: 2026-12-19.
 
 ## What this project is
 
@@ -17,8 +17,19 @@ Status: built, migrated, seeded, tested and verified over HTTP plus a real brows
 - Web: `/en/markets` (search/category, cards, demo balance) and `/en/markets/[slug]` (outcomes, top-10 book, tape, open orders with cancel, positions, order ticket with LIMIT/MARKET and buy/sell, idempotency, 6s refresh, disabled when resolved/cancelled). Fixed DEMO wallet lookup: `wallets[0]` is LIVE (0), find `accountType === "DEMO"`.
 - Verified: API build, web build, vitest 7/7, `prisma validate`; API E2E (market buy fills, limit rests/cancels, idempotency returns the same order, admin resolve/cancel, positions reprice/settle, `/orders?status=all`); browser E2E as alice: $25 limit buy locks $25 (8,795.50) and cancel refunds to 8,820.50, $20 buy at 30 locks and refunds, resolved market shows payout $200 and disables the ticket.
 - Known gaps: new markets UI is English only (i18n is Phase 7); book shows top 10 levels; volume is the sum of fills; ticket balance comes from the auth context (refreshed after actions).
-- Running now: API on `:4000` (`proc_e9e8930d8dd8`), web prod on `:3000`, embedded Postgres on `:5433`. Rebuild/restart after source edits; the API build fails with EPERM while the API process holds the Prisma DLL — kill it, build, restart.
-- Next: push `061f37a` (`git -c credential.helper=manager push`), deploy demo with `REAL_MONEY_ENABLED=false`, then Phase 3 casino.
+- Running now: API on `:4000` (`node apps/api/dist/main.js`), web prod on `:3000`, embedded Postgres on `:5433`. Rebuild/restart after source edits; the API build fails with EPERM while the API process holds the Prisma DLL — kill it (PID from `netstat -ano` on port 4000), build, restart.
+- Pushed `061f37a`, then built Phase 3 casino (`d124ce3`, pushed). Local API on `:4000` and web on `:3000` run the casino build; the Railway API is still the pre-casino deploy.
+
+## Phase 3 casino (2026-12-19)
+
+Status: built, migrated, tested and verified over HTTP plus a real browser. Commit `d124ce3` on `main` (pushed).
+
+- Schema: `CasinoGame` enum, `CasinoSeed` (per-user `serverSeed`, `serverSeedHash`, `clientSeed`, `nonce`), `CasinoRound` (bet/payout cents, multiplier, won, result JSON, clientSeed, nonce, serverSeed + hash, idempotency), and `LedgerType.CASINO_STAKE` / `CASINO_WIN`. Migration `20261219090454_add_casino`.
+- Engine: `apps/api/src/casino/fair.ts` — per-player seed pair, `HMAC-SHA256(serverSeed, clientSeed + ":" + nonce)`, integer-cent payouts floored for the house edge, 13 vitest tests (determinism, message format, Dice/Limbo formulas, Mines combinatorics, Plinko buckets, Crash bust probability, RTP bounds).
+- API: `POST /casino/rounds`, `GET /casino/history?limit=`, `GET /casino/provably-fair`, wired through `CasinoModule` in `AppModule`. One transaction per round: lock seed + wallet, debit stake, credit payout, write `CASINO_STAKE`/`CASINO_WIN` ledger rows, increment nonce. Idempotent per `(userId, idempotencyKey)`; bet bounds and insufficient funds rejected.
+- Web: `/en/casino` lobby (five games, RTP/edge, fairness explanation) and `/en/casino/[game]` with a shared bet panel, per-game controls, result stage (Dice bar, Limbo target, Mines 5x5 grid, Plinko board, Crash point), recent rounds, and a provably-fair panel that rehashes the revealed seed and recomputes win/multiplier/payout in the browser via Web Crypto. `apps/web/src/lib/fair.ts` mirrors the engine and `verifyRound()` checks the seed commitment plus the outcome.
+- Verified: API 20/20 tests, API build, web build; HTTP E2E (balance moves, idempotent repeat does not double-debit, 2/2 rounds recompute from revealed seed, client-seed reset to nonce 0, invalid params 400); browser E2E on all five games (bets, balances, verify panel). Fixed a UI bug where an empty client seed was sent and rejected by the DTO — it is now omitted.
+- Known gaps: Crash is instant (no ticking stream), Plinko is fixed at 8 rows, no auto-bet/live bets feed/slots/live tables; casino rows are in `LedgerEntry` but the double-entry journal view (`/users/me/wallet-ledger`) does not list them (same as market orders); the Railway API is still the pre-casino deploy.
 
 ## Current state (Phase 0 + Phase 1)
 
@@ -85,13 +96,13 @@ Status: built, migrated, seeded, tested and verified over HTTP plus a real brows
 ## Paused state
 
 - Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean.
-- API deployed on Railway (commit `952645a`, https://api-production-f2c90e01.up.railway.app) with `REAL_MONEY_ENABLED=false`. No Vercel project yet, so the web app is not deployed; when it is, set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS`. Real money off.
+- HEAD `d124ce3` (Phase 3 casino) is committed and pushed; the working tree was clean after the docs follow-up. API deployed on Railway is still `952645a` (pre-casino) at https://api-production-f2c90e01.up.railway.app with `REAL_MONEY_ENABLED=false`; no Vercel project yet, so the web app is not deployed. When deploying, set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS`. Real money off.
 
 ## Next steps
 
 1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; then continue Phase 2.
-2. Phase 2: prediction markets MVP — market/event/outcome schema, order book + matching engine service, trade ticket, positions/history, admin resolution/redemption. Keep ledger as source of truth; extend `@kestrel/ledger` with Wager/settlement helpers.
-3. Phase 3: casino fair package, shared bet panel, Dice/Limbo/Mines/Plinko/Crash, live bets feed.
+2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
+3. Phase 3 core is complete (`d124ce3`). Remaining Phase 3 polish: live Crash multiplier stream, auto-bet, live bets feed, a slots/live-table provider seam, and writing casino rounds as double-entry journals so `/users/me/wallet-ledger` shows them.
 4. Phase 4: sportsbook simulated feeds, bet slip, settlement/cash-out, trader tools.
 5. Phase 5: VIP/rakeback/promotions/chat/affiliates/slots mock provider.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
