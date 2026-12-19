@@ -6,6 +6,20 @@ Read this first if resuming. Last updated: 2026-12-17.
 
 Kestrel Markets is a simulation-first platform combining (A) prediction markets with central order books and oracle resolution, (B) a crypto-style casino with provably fair original games, and (C) a sportsbook with simulated feeds, in one account and one wallet. Everything runs in SIMULATION MODE by default: 10,000 Play USD, virtual crypto balances, sandbox gateways, simulated price/odds/results and a mock game provider. Real money is behind `REAL_MONEY_ENABLED` (default false) plus per-product/per-country flags and stays off until licensing, payment/custody providers, KYC/AML and legal review are in place.
 
+## Phase 2 prediction markets (2026-12-19)
+
+Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Commit `061f37a` on `main` (not pushed yet).
+
+- Schema: `Market`/`MarketOutcome`/`Order`/`OrderFill`, market enums, `LedgerType.MARKET_ORDER/MARKET_REDEEM/MARKET_REFUND`; migration `20261219060613_add_prediction_markets`.
+- Engine: `apps/api/src/markets/matching.engine.ts` (integer cents, price-time priority, market orders, partial fills, resting remainder). 7/7 vitest tests pass.
+- API: `GET /markets`, `GET /markets/:slug`, `GET /markets/:slug/my` (auth), `POST /markets/:slug/orders`, `DELETE /orders/:id`, `GET /orders?status=all`, `GET /positions?marketId=`; admin `POST /admin/auth/login` and `POST /admin/markets/:id/resolve|cancel` (`AdminJwtGuard`; `/api/admin/` CSRF-exempt but Bearer admin JWT required).
+- Seed: `prisma/seed-markets.ts` (6 markets, `--reset` restores alice 8,420.50 / marcus 12,750.75). Dev credentials live in `prisma/seed.ts` — do not echo.
+- Web: `/en/markets` (search/category, cards, demo balance) and `/en/markets/[slug]` (outcomes, top-10 book, tape, open orders with cancel, positions, order ticket with LIMIT/MARKET and buy/sell, idempotency, 6s refresh, disabled when resolved/cancelled). Fixed DEMO wallet lookup: `wallets[0]` is LIVE (0), find `accountType === "DEMO"`.
+- Verified: API build, web build, vitest 7/7, `prisma validate`; API E2E (market buy fills, limit rests/cancels, idempotency returns the same order, admin resolve/cancel, positions reprice/settle, `/orders?status=all`); browser E2E as alice: $25 limit buy locks $25 (8,795.50) and cancel refunds to 8,820.50, $20 buy at 30 locks and refunds, resolved market shows payout $200 and disables the ticket.
+- Known gaps: new markets UI is English only (i18n is Phase 7); book shows top 10 levels; volume is the sum of fills; ticket balance comes from the auth context (refreshed after actions).
+- Running now: API on `:4000` (`proc_e9e8930d8dd8`), web prod on `:3000`, embedded Postgres on `:5433`. Rebuild/restart after source edits; the API build fails with EPERM while the API process holds the Prisma DLL — kill it, build, restart.
+- Next: push `061f37a` (`git -c credential.helper=manager push`), deploy demo with `REAL_MONEY_ENABLED=false`, then Phase 3 casino.
+
 ## Current state (Phase 0 + Phase 1)
 
 - Working dir: `C:/Users/user/kestrel` — pnpm workspace with `apps/web` (Next.js 15 App Router + TS + Tailwind), `apps/api` (NestJS 11 + Prisma + PostgreSQL), and `packages/ledger`, `packages/shared`, `packages/ui`. Turborepo orchestrates `pnpm build`.
