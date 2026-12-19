@@ -48,7 +48,10 @@ export class MarketsService implements OnModuleInit {
   }
 
   async listMarkets(options: { status?: string; category?: string; query?: string; limit?: number } = {}) {
-    const status = options.status ?? "OPEN";
+    const status = (options.status ?? "OPEN").toUpperCase();
+    if (!["ALL", "OPEN", "CLOSED", "RESOLVED", "CANCELLED"].includes(status)) {
+      throw new BadRequestException("Invalid market status");
+    }
     const limit = Math.min(Math.max(Number(options.limit ?? 50), 1), 100);
     const where: any = {};
     if (status !== "ALL") where.status = status;
