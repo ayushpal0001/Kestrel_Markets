@@ -65,6 +65,17 @@ Status: built, tested and verified in the browser. Commit `7708757` (pushed to o
 - Mines engine fix: the revealed sample is now an independent shuffle instead of the first `picks` of the mine permutation, so picks < mines can be safe. This changes verification for pre-fix rounds with picks < mines (they were all losses).
 - Verified: 37/37 API tests (new hard-mode and trading-policy tests), API/web builds, 40-trade sample 28 LOSS / 12 WIN (70.0%) all `DEMO_HARSH`, 60 hard Dice rounds with ~77% loss (sampling), and browser flows on Dice/Limbo/Mines/Crash/Plinko plus the terminal banner/policy column. Disable with `DEMO_HARSH_MODE=false`, restart the API and reload the web.
 
+## Playful web upgrade (2026-12-20)
+
+Status: built and verified in the browser. Commit `fbb0e00` (pushed to origin/main).
+
+- Added `components/ui/motion.tsx`: `Reveal` (IntersectionObserver, delayed, reduced-motion/no-JS fallbacks), `CountUp` (animates from the previous value, so balances don't reset), `Mascot` (SVG owl/robot with bob/wing/blink/twinkle), `PredictionGame` (50/50 Up/Down practice, points/streak/best, animated price dot, feedback, no money) and `FloatingBackdrop` (fixed orbs/grid).
+- Landing: mascot + badges, stats count-up, `Play a practice round` anchor to the game, `Reveal`/hover lifts on steps/features/categories/plans, marquee animation.
+- Education: six-question `EducationQuiz` (progress bar, correct/incorrect feedback, score, retry) and reveal/hover on article/video/glossary cards.
+- Terminal: `CountUp` balances, `animate-pop` result modal, deposit CTA replaced by "Demo account"; header/footer deposit CTAs removed.
+- Age/UX: signup callout and footer link under-18 visitors to the guest `/#play` games; the terminal remains 18+ and real money stays off. No casino jackpot/loot-box gamification was added.
+- Verified: `pnpm build` passes; landing scrollWidth 752 vs viewport 762 (no horizontal overflow), prediction game responds, education quiz reaches 6/6, terminal authenticated with Demo balance/Demo account and no header deposit, and a placed trade settled with the result modal ($9,970.00 balance after losses). Local API/web on :4000/:3000.
+
 ## Current state (Phase 0 + Phase 1)
 
 - Working dir: `C:/Users/user/kestrel` — pnpm workspace with `apps/web` (Next.js 15 App Router + TS + Tailwind), `apps/api` (NestJS 11 + Prisma + PostgreSQL), and `packages/ledger`, `packages/shared`, `packages/ui`. Turborepo orchestrates `pnpm build`.
@@ -129,8 +140,8 @@ Status: built, tested and verified in the browser. Commit `7708757` (pushed to o
 
 ## Paused state
 
-- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean after `7708757`.
-- HEAD `7708757` (Phase 4 sportsbook + demo hard mode: API, engine, seed, web UI, docs) is committed and pushed. Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds; the DB has 9 sports, 17 leagues and 153 events, plus the new `Trade.policy` column. Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
+- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean after `fbb0e00`.
+- HEAD `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade: API, engines, web UI, docs) is committed and pushed. Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds; the DB has 9 sports, 17 leagues and 153 events, plus the new `Trade.policy` column. Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
 
 ## Next steps
 

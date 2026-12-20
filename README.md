@@ -2,7 +2,7 @@
 
 A simulation-first platform combining prediction markets (UP/DOWN and outcome shares), a sportsbook and a casino in one account and one wallet. Everything runs in simulation by default with a 10,000 Play USD demo wallet, and real money stays disabled behind `REAL_MONEY_ENABLED`.
 
-> Status: Phase 0 (plan), Phase 1 (foundation) and Phase 2 (prediction markets) are implemented and verified. Phase 3 (provably-fair casino: Dice, Limbo, Mines, Plinko, Crash) is built, tested and verified over HTTP and in a real browser. Phase 4 (simulated sportsbook: 153 fixtures, moneyline/handicap/total markets, bet slip, cash-out, settlement) is built, tested and verified over HTTP and in a real browser. Demo hard mode (70% loss calibration for trading and casino) is built and verified. VIP, admin and hardening remain. Real money stays disabled behind `REAL_MONEY_ENABLED`.
+> Status: Phase 0 (plan), Phase 1 (foundation) and Phase 2 (prediction markets) are implemented and verified. Phase 3 (provably-fair casino: Dice, Limbo, Mines, Plinko, Crash) is built, tested and verified over HTTP and in a real browser. Phase 4 (simulated sportsbook: 153 fixtures, moneyline/handicap/total markets, bet slip, cash-out, settlement) is built, tested and verified over HTTP and in a real browser. Demo hard mode (70% loss calibration for trading and casino) is built and verified. A playful learning layer (mascot, motion, landing game, education quiz, animated terminal) is built and verified. VIP, admin and hardening remain. Real money stays disabled behind `REAL_MONEY_ENABLED`.
 
 ## What works now
 
@@ -49,6 +49,16 @@ The web page at `/en/sports` is a working sportsbook: sport/status filters and s
 Simulation builds default to `DEMO_HARSH_MODE=true` with `DEMO_LOSS_RATE=0.70`; real-money builds force it off. Trading settlements use a deterministic SHA-256 policy per trade: ~70% settle as LOSS and ~30% as WIN in both directions, with the settlement price moved 0.05% to the correct side and the trade marked `DEMO_HARSH` in the history/CSV. This is a labeled demo policy, not market-derived data, and is disabled when `REAL_MONEY_ENABLED=true`.
 
 Casino hard mode leaves the provably-fair seeds and HMAC derivation untouched; it restricts the player-facing settings so win chance is at most ~30%: Dice Under target <=30 / Over >=70, Limbo and Crash auto-cash-out >=3.30x, Mines 8+ mines and 3+ picks (8/3 wins 29.57%), and Plinko high risk (center bucket only, ~72.7% loss). The UI defaults to those values and shows a banner; `/casino/config` and `/trades/config` expose the mode. A Mines engine fix makes the revealed cell sample independent of the mine layout, so picks below the mine count can now be safe (previously such rounds always lost); rounds placed before this fix with picks < mines may verify differently. Verified with 37 API tests, a 40-trade sample of 28 losses / 12 wins, 60 hard Dice rounds, and browser flows on all five casino games plus the terminal. Disable with `DEMO_HARSH_MODE=false` (restart the API and reload the web app).
+
+### Playful demo & learning mode (2026-12-20)
+
+A light animation/learning layer sits on top of the existing demo, aimed at younger users without changing settlement, payouts or risk:
+
+- Global floating background (orbs, grid) plus scroll-triggered reveals, count-ups, a bobbing/blinking mascot, an animated ticker and result pops. `prefers-reduced-motion` and a no-JS fallback keep content visible.
+- Landing has a mascot, count-up stats (46 markets, 78% example payout, 30s example expiry, $10,000 demo funds), a "Play a practice round" link to a 50/50 prediction game (Up/Down, points, streak, best, animated practice price, feedback, no money), and hover-lift cards.
+- Education has a six-question interactive quiz (payouts, Up/Down, ties, demo accounts, pre-trade checks, settlement source) with progress, correct/incorrect feedback, score and retry; cards reveal/hover.
+- Terminal uses animated balance counters and a result-modal pop; the deposit CTA was replaced with "Demo account", and the header/footer no longer push deposits. The terminal remains 18+; the signup form and footer now point under-18s to the guest play-and-learn games (`/#play`), which need no account or real money. No casino loot-box/jackpot gamification was added.
+- Verified: web production build, landing has no horizontal overflow (scrollWidth 752 vs viewport 762), the prediction game responds, the education quiz reaches 6/6, and a terminal trade settled with the result modal and balance ($9,970.00 after losses). Local API/web on :4000/:3000.
 
 ## Folder structure
 
