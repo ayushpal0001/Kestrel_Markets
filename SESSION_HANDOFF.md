@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-19.
+Read this first if resuming. Last updated: 2026-12-20.
 
 ## What this project is
 
@@ -38,7 +38,8 @@ Status: done, built, tested and verified over HTTP. Commit to be recorded on pus
 - All wallet-moving writes now post two-entry `JournalEntry` rows through a new `LedgerService.postJournal(tx, ...)` (user account + `SYSTEM_CLEARING_<ccy>`), instead of the legacy single-entry `LedgerEntry`: casino stake/win, market buy hold/sell fill/refund, cancel/expiry refunds, redeem, trade stake/settlement, signup/OAuth demo bonus, demo reset. `/users/me/ledger` and `/users/me/wallet-ledger` both read journals; `ledgerFeed` computes `balanceAfter` by backing out everything newer from the wallet, so historical rows are correct.
 - `apps/api/scripts/backfill-ledger.ts` converts existing `LedgerEntry` rows to journals keyed by the original idempotency key (idempotent; rerun skips). Run once per environment: 70 seeded rows -> 70 journals.
 - `apps/api/scripts/e2e-ledger.ts` is the regression harness: register -> refill -> market buy -> casino round (idempotent repeat) -> rest/cancel an order, then asserts the latest ledger `balanceAfter` equals the wallet. `debug-ledger.ts` is a one-off inspector.
-- Verified: API 20/20 vitest, API build, web build, and E2E (BONUS +10000, REFILL +1000, MARKET_ORDER -10, CASINO_STAKE -2, CASINO_WIN +3.96, cancel refund +5; final wallet == latest balanceAfter; idempotent casino repeat returns the same round). Found and fixed along the way: cents-to-micros was 10,000x too large, and the feed seeded from the current balance instead of backing out later entries.
+- Verified: API 20/20 vitest, API build, web build, and E2E (BONUS +10000, REFILL +1000, MARKET_ORDER -10, CASINO_STAKE -2, CASINO_WIN +3.96, cancel refund +5; final wallet == latest balanceAfter; idempotent casino repeat returns the same round). Browser check as alice: /en/account/wallet lists CASINO_STAKE/CASINO_WIN/MARKET_ORDER/MARKET_REFUND journals with correct balance-after values. Found and fixed along the way: cents-to-micros was 10,000x too large, and the feed seeded from the current balance instead of backing out later entries.
+- Commit `1293a15` (pushed to origin/main).
 - Known gap: legacy `LedgerEntry` rows are not deleted after backfill (kept as an audit table; reads no longer use them). `closeOpenOrders` now runs inside the caller's transaction; the expiry sweeper also wraps its work in a transaction.
 
 ## Current state (Phase 0 + Phase 1)
