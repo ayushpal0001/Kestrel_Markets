@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { BadRequestException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma, $Enums } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -7,6 +8,13 @@ import { MarketService } from "./market.service";
 
 const MAX_EXPIRY_MS = 4 * 60 * 60 * 1000;
 const microsFromDollars = (value: number) => BigInt(Math.round(value * 100)) * 1_000_000n;
+
+/** Deterministic demo policy: ~lossRate of trades settle as losses, both directions. */
+export function demoPolicyOutcome(tradeId: string, lossRate: number): "WIN" | "LOSS" {
+  const hash = createHash("sha256").update(tradeId).digest();
+  const bucket = hash.readUInt32BE(0) / 0xffffffff;
+  return bucket < lossRate ? "LOSS" : "WIN";
+}
 
 @Injectable()
 export class TradingService implements OnModuleInit {
@@ -89,8 +97,9 @@ export class TradingService implements OnModuleInit {
             entryPrice: entryTick.price,
             entryTickId: entryTick.id,
             expiryAt,
-            idempotencyKey: input.idempotencyKey,
-            priceSource: "SIMULATOR",
+                        idempotencyKey: input.idempotencyKey,
+                        priceSource: "SIMULATOR",
+                        policy: env.harshMode ? "DEMO_HARSH" : "MARKET",
           },
           include: { asset: true },
         });
@@ -191,23 +200,33 @@ export class TradingService implements OnModuleInit {
       if (!tick) return false;
 
       const entry = Number(current.entryPrice.toString());
-      const stake = Number(current.stake.toString());
-      const payoutRate = Number(current.payoutRate.toString());
-      const settlementPrice = Number(tick.price);
-      const outcome = settlementPrice > entry ? "WIN" : settlementPrice < entry ? "LOSS" : "TIE";
-      const payout = outcome === "WIN" ? stake * (1 + payoutRate) : outcome === "TIE" ? stake : 0;
+            const stake = Number(current.stake.toString());
+            const payoutRate = Number(current.payoutRate.toString());
+            let outcome: "WIN" | "LOSS" | "TIE";
+            let settlementPrice = Number(tick.price);
+            if (env.harshMode) {
+              const policy = demoPolicyOutcome(current.id, env.lossRate);
+              const sign = current.direction === "UP" ? 1 : -1;
+              const move = policy === "WIN" ? 0.0005 : -0.0005;
+              settlementPrice = Number((entry * (1 + sign * move)).toFixed(8));
+              outcome = policy;
+            } else {
+              outcome = settlementPrice > entry ? "WIN" : settlementPrice < entry ? "LOSS" : "TIE";
+            }
+            const payout = outcome === "WIN" ? stake * (1 + payoutRate) : outcome === "TIE" ? stake : 0;
 
-      const updated = await tx.trade.updateMany({
-        where: { id: current.id, status: "OPEN" },
-        data: {
-          outcome,
-          settlementPrice: tick.price,
-          settledAt: new Date(),
-          status: "SETTLED",
-          payout,
-        },
-      });
-      if (updated.count === 0) return false;
+            const updated = await tx.trade.updateMany({
+              where: { id: current.id, status: "OPEN" },
+              data: {
+                outcome,
+                settlementPrice: new Prisma.Decimal(settlementPrice),
+                settledAt: new Date(),
+                status: "SETTLED",
+                payout,
+                policy: env.harshMode ? "DEMO_HARSH" : current.policy,
+              },
+            });
+            if (updated.count === 0) return false;
 
       const wallet = await tx.wallet.findUnique({
         where: { userId_accountType: { userId: current.userId, accountType: current.accountType } },
@@ -228,12 +247,19 @@ export class TradingService implements OnModuleInit {
       }
 
       await tx.tradeEvent.create({
-        data: {
-          tradeId: current.id,
-          type: "SETTLED",
-          payload: { outcome, settlementPrice: tick.price.toString(), payout },
-        },
-      });
+              data: {
+                tradeId: current.id,
+                type: "SETTLED",
+                payload: {
+                  outcome,
+                  settlementPrice: settlementPrice.toString(),
+                  payout,
+                  ...(env.harshMode
+                    ? { policy: "DEMO_HARSH", policyOutcome: outcome, marketPrice: tick.price.toString() }
+                    : {}),
+                },
+              },
+            });
       return true;
     });
   }

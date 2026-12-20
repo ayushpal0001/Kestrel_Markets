@@ -45,6 +45,12 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - Admin: `POST /admin/sports/events/:id/finish` with `{ homeScore, awayScore, note? }`, `POST /admin/sports/events/:id/abandon` with `{ reason }`
 - Settlement is automatic: the 10 s sweeper advances in-play events and settles bets whose events have finished; a bet spanning multiple events settles when the last event finishes.
 
+## Demo hard mode (2026-12-20)
+- `GET /casino/config` and `GET /trades/config` -> `{ harshMode, lossRate }` (authenticated).
+- Trading `Trade` includes `policy`: `MARKET` or `DEMO_HARSH`. With hard mode on, ~70% of settlements are `LOSS` and ~30% `WIN` in both directions, via a SHA-256 policy on the trade ID; the settlement price is moved to the correct side and the row is marked `DEMO_HARSH`.
+- Casino hard mode restricts request params (Dice target, Limbo/Crash cash-out, Mines mines/picks, Plinko risk) but never changes the seed/HMAC derivation. Plinko accepts `risk: "low" | "high"`; high uses the center-only payout table.
+- Both modes are forced off when `REAL_MONEY_ENABLED=true`; `DEMO_HARSH_MODE=false` disables them for simulation builds.
+
 ## Wallet, rewards, social, affiliates
 - `GET /wallet`, `POST /wallet/swap`, `POST /wallet/tips`, `GET /wallet/statement`, `GET /wallet/export.csv`
 - `GET /loyalty`, `POST /rakeback/claim`, `GET /tiers`

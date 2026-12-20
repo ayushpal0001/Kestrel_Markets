@@ -25,6 +25,7 @@ export interface MinesParams {
 
 export interface PlinkoParams {
   rows?: number;
+  risk?: "low" | "high";
 }
 
 export interface CrashParams {

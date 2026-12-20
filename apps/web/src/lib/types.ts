@@ -133,6 +133,7 @@ export interface Trade {
   settlementPrice: string | null;
   payout: string;
   status: "OPEN" | "SETTLED";
+  policy?: string;
   createdAt: string;
 }
 

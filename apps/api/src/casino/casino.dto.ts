@@ -20,6 +20,7 @@ const minesParams = z.object({
 
 const plinkoParams = z.object({
   rows: z.literal(8).optional(),
+  risk: z.enum(["low", "high"]).optional(),
 });
 
 const crashParams = z.object({

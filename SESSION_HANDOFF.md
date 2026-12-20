@@ -55,6 +55,16 @@ Status: built, migrated, seeded, tested and verified over HTTP plus a real brows
 - Verified: API 32/32 vitest (12 new engine tests), API build, web build, HTTP E2E (placement/idempotency, cash-out $17.27, admin settlement single win $28.60, accumulator with push -> $53.70 on the 1.79 leg, loss -> $0), ledger `balanceAfter` equals the wallet.
 - Known gaps: no live bet feed/admin UI/partial cash-out/correlation rules, 153 fixtures, decimal odds only, results simulated or admin-entered.
 
+## Demo hard mode (70% loss calibration, 2026-12-20)
+
+Status: built, tested and verified in the browser. Commit to be recorded on push.
+
+- `env.harshMode` defaults on when `REAL_MONEY_ENABLED` is not true; `env.lossRate` defaults 0.70 (clamped 0.50-0.95). `DEMO_HARSH_MODE=false` disables it; real money forces it off.
+- Trading: `demoPolicyOutcome(tradeId, lossRate)` uses SHA-256(tradeId) to choose WIN/LOSS, so ~70% of settlements are losses in both directions. `settleOne` moves the settlement price 0.05% to the correct side, stores `policy=DEMO_HARSH`, and writes the policy/market price in the SETTLED event. `/trades/config` exposes the mode; the terminal shows a banner and a Policy column (`demo hard` / `market`).
+- Casino: `hard-mode.ts` rejects easy params (Dice win chance >30, Limbo/Crash <3.30x, Mines win chance >29.6%, Plinko low risk). Plinko gains a `risk` param; high uses a center-only 3.56x table (~72.7% loss, ~97.3% RTP). The service normalizes omitted Plinko risk to high in hard mode. `/casino/config` exposes the mode; the casino UI defaults to hard params, shows a banner, and clamps sliders/inputs.
+- Mines engine fix: the revealed sample is now an independent shuffle instead of the first `picks` of the mine permutation, so picks < mines can be safe. This changes verification for pre-fix rounds with picks < mines (they were all losses).
+- Verified: 37/37 API tests (new hard-mode and trading-policy tests), API/web builds, 40-trade sample 28 LOSS / 12 WIN (70.0%) all `DEMO_HARSH`, 60 hard Dice rounds with ~77% loss (sampling), and browser flows on Dice/Limbo/Mines/Crash/Plinko plus the terminal banner/policy column. Disable with `DEMO_HARSH_MODE=false`, restart the API and reload the web.
+
 ## Current state (Phase 0 + Phase 1)
 
 - Working dir: `C:/Users/user/kestrel` — pnpm workspace with `apps/web` (Next.js 15 App Router + TS + Tailwind), `apps/api` (NestJS 11 + Prisma + PostgreSQL), and `packages/ledger`, `packages/shared`, `packages/ui`. Turborepo orchestrates `pnpm build`.

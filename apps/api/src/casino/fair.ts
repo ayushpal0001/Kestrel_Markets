@@ -37,6 +37,8 @@ export interface MinesParams {
 export interface PlinkoParams {
   /** Fixed board width: 8 drops, 9 buckets. */
   rows?: number;
+  /** Low uses the full board table; high pays only the center bucket (demo hard mode). */
+  risk?: "low" | "high";
 }
 
 export interface CrashParams {
@@ -206,9 +208,10 @@ export function playRound(
       if (picks < 1 || picks > 25 - mines) throw new Error("picks must be between 1 and 25 - mines");
 
       const random = mulberry32(uint32(hash, 8) ^ 0x9e3779b9);
-      const positions = shuffleIndices(25, random);
-      const mineSet = new Set(positions.slice(0, mines));
-      const revealed = positions.slice(0, picks);
+      const minePositions = shuffleIndices(25, random).slice(0, mines);
+      const mineSet = new Set(minePositions);
+      // Reveal an independent uniform sample so picks < mines can still be safe.
+      const revealed = shuffleIndices(25, random).slice(0, picks);
       const hitMine = revealed.some((index) => mineSet.has(index));
 
       // Probability of clearing all picks without a mine, then a 98% RTP payout.
@@ -237,7 +240,11 @@ export function playRound(
       const rows = (params as PlinkoParams).rows ?? 8;
       if (rows !== 8) throw new Error("Plinko currently uses an 8-row board");
       // Bucket payouts for offsets -4..4 (index = 4 + offset). EV ≈ 0.9734.
-      const table = [0, 0, 0.45, 1, 1.6, 1, 0.45, 0, 0];
+      const PLINKO_TABLES = {
+        low: [0, 0, 0.45, 1, 1.6, 1, 0.45, 0, 0],
+        // Demo hard mode: only the center bucket pays, keeping ~97.3% RTP and ~72.7% loss rate.
+        high: [0, 0, 0, 0, 3.56, 0, 0, 0, 0],
+      } as const;
       const path: string[] = [];
       let offset = 0;
       for (let row = 0; row < rows; row++) {
@@ -247,13 +254,14 @@ export function playRound(
         else offset--;
       }
       const bucket = 4 + offset;
-      const multiplier = table[bucket];
+      const risk = (params as PlinkoParams).risk ?? "low";
+      const multiplier = PLINKO_TABLES[risk][bucket];
       return {
         hash,
         outcome: {
           win: multiplier > 0,
           multiplier: multiplier > 0 ? multiplier : 0,
-          detail: { rows, path, bucket, offset, multiplier: multiplier > 0 ? multiplier : 0 },
+          detail: { rows, risk, path, bucket, offset, multiplier: multiplier > 0 ? multiplier : 0 },
         },
       };
     }

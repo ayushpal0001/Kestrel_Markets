@@ -117,8 +117,22 @@ export function Terminal() {
     void loadMarket();
   }, [loadMarket]);
 
-  useEffect(() => {
-    const timer = setInterval(() => {
+  const [hardMode, setHardMode] = useState(false);
+
+    useEffect(() => {
+      let cancelled = false;
+      apiFetch<{ harshMode: boolean; lossRate: number }>("/trades/config")
+        .then((data) => {
+          if (!cancelled) setHardMode(data.harshMode);
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }, []);
+
+    useEffect(() => {
+      const timer = setInterval(() => {
       void loadTrades();
       void loadMarket();
     }, 3000);
@@ -269,11 +283,18 @@ export function Terminal() {
 
       <div className="mx-auto max-w-[1600px] p-3">
         {error && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-down/25 bg-down/5 px-3 py-2 text-xs text-down">
-            <span>{error}</span>
-            <button type="button" onClick={() => setError("")} className="font-medium underline">Dismiss</button>
-          </div>
-        )}
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-down/25 bg-down/5 px-3 py-2 text-xs text-down">
+                    <span>{error}</span>
+                    <button type="button" onClick={() => setError("")} className="font-medium underline">Dismiss</button>
+                  </div>
+                )}
+
+                {hardMode && (
+                  <div className="mb-3 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-ink">
+                    <span className="font-semibold">Demo hard mode on.</span> ~70% of trades settle as losses (policy-driven,
+                    not market-derived).{""}
+                  </div>
+                )}
 
         <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)_360px]">
           <aside className="hidden lg:block">
@@ -576,7 +597,8 @@ export function Terminal() {
                       <th className="pb-2 font-medium">Expires</th>
                       <th className="pb-2 font-medium">Settlement</th>
                       <th className="pb-2 font-medium">Outcome</th>
-                      <th className="pb-2 font-medium">Payout received</th>
+                                            <th className="pb-2 font-medium">Policy</th>
+                                            <th className="pb-2 font-medium">Payout received</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -590,10 +612,13 @@ export function Terminal() {
                         <td className="py-2 text-muted">{countdown(trade.expiryAt)} left / {formatDateTime(trade.expiryAt)}</td>
                         <td className="tabular py-2 text-muted">{trade.settlementPrice ? Number(trade.settlementPrice).toFixed(5) : "—"}</td>
                         <td className="py-2">
-                          <Badge variant={trade.outcome === "WIN" ? "green" : trade.outcome === "LOSS" ? "red" : trade.outcome === "TIE" ? "gold" : "default"}>
-                            {trade.outcome}
-                          </Badge>
-                        </td>
+                                                  <Badge variant={trade.outcome === "WIN" ? "green" : trade.outcome === "LOSS" ? "red" : trade.outcome === "TIE" ? "gold" : "default"}>
+                                                    {trade.outcome}
+                                                  </Badge>
+                                                </td>
+                                                <td className="py-2 text-[11px] text-muted">
+                                                  {trade.policy === "DEMO_HARSH" ? "demo hard" : "market"}
+                                                </td>
                         <td className={`tabular py-2 font-medium ${Number(trade.payout) > 0 ? "text-up" : "text-muted"}`}>
                           {trade.payout ? formatMoney(Number(trade.payout)) : "—"}
                         </td>

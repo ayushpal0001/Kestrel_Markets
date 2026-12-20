@@ -29,6 +29,11 @@ export class MarketController {
 export class TradingController {
   constructor(private readonly trading: TradingService) {}
 
+  @Get("config")
+  config() {
+    return { harshMode: env.harshMode, lossRate: env.lossRate };
+  }
+
   @Post()
   place(
     @CurrentUser("id") userId: string,

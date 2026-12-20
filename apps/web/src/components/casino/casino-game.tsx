@@ -25,8 +25,17 @@ const DEFAULT_PARAMS: Record<CasinoGameId, GameParams> = {
   DICE: { mode: "UNDER", target: 50 },
   LIMBO: { target: 2 },
   MINES: { mines: 5, picks: 3 },
-  PLINKO: {},
+  PLINKO: { rows: 8 },
   CRASH: { autoCashout: 2 },
+};
+
+// Demo hard mode: every setting keeps the win chance at or below ~30%.
+const HARD_PARAMS: Record<CasinoGameId, GameParams> = {
+  DICE: { mode: "UNDER", target: 30 },
+  LIMBO: { target: 3.3 },
+  MINES: { mines: 8, picks: 3 },
+  PLINKO: { rows: 8, risk: "high" },
+  CRASH: { autoCashout: 3.3 },
 };
 
 const CASINO_GAMES: CasinoGameId[] = ["DICE", "LIMBO", "MINES", "PLINKO", "CRASH"];
@@ -45,7 +54,7 @@ function paramsFromRound(round: CasinoRound): GameParams {
     case "MINES":
       return { mines: Number(r.mines ?? 5), picks: Number(r.picks ?? 3) };
     case "PLINKO":
-      return { rows: 8 };
+          return { rows: 8, risk: (r.risk as "low" | "high") ?? "low" };
     case "CRASH":
       return { autoCashout: Number(r.autoCashout ?? 2) };
   }
@@ -73,6 +82,23 @@ export function CasinoGame({ game }: { game: CasinoGameId }) {
   const [verification, setVerification] = useState<{ valid: boolean; seedHashMatches: boolean; note: string } | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [hardMode, setHardMode] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ harshMode: boolean; lossRate: number }>("/casino/config")
+      .then((data) => {
+        if (cancelled) return;
+        setHardMode(data.harshMode);
+        setParams(data.harshMode ? HARD_PARAMS[game] : DEFAULT_PARAMS[game]);
+      })
+      .catch(() => {
+        // Keep the hard defaults if the config is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [game]);
 
   const wallet = useMemo(
     () => user?.wallets.find((w) => w.accountType === "DEMO"),
@@ -265,7 +291,15 @@ export function CasinoGame({ game }: { game: CasinoGameId }) {
         </div>
       </header>
 
-      {authLoading ? (
+            {hardMode && (
+              <div className="mb-4 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-sm text-ink">
+                <span className="font-semibold">Demo hard mode on.</span> Settings are limited so a typical round loses
+                ~70% (Dice win chance ≤30%, Limbo/Crash ≥3.30x, Mines 8/3 or higher risk, Plinko high risk). Seeds
+                stay verifiable.
+              </div>
+            )}
+
+            {authLoading ? (
         <div className="h-64 animate-pulse rounded-2xl border border-line bg-panel" />
       ) : !user ? (
         <div className="rounded-2xl border border-line bg-panel p-8 text-center text-sm text-muted">
@@ -406,7 +440,7 @@ export function CasinoGame({ game }: { game: CasinoGameId }) {
                 </p>
               </div>
 
-              <Controls game={game} params={params} onChange={setGameParam} />
+              <Controls game={game} params={params} onChange={setGameParam} hardMode={hardMode} />
             </aside>
           </div>
 
@@ -439,22 +473,27 @@ function Controls({
   game,
   params,
   onChange,
+  hardMode,
 }: {
   game: CasinoGameId;
   params: GameParams;
   onChange: (next: GameParams) => void;
+  hardMode: boolean;
 }) {
   if (game === "DICE") {
-    const p = params as { mode: "UNDER" | "OVER"; target: number };
-    return (
-      <div className="rounded-2xl border border-line bg-panel p-5">
-        <h2 className="text-sm font-semibold text-ink">Settings</h2>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {(["UNDER", "OVER"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => onChange({ mode, target: p.target } as GameParams)}
+      const p = params as { mode: "UNDER" | "OVER"; target: number };
+      const minTarget = hardMode && p.mode === "OVER" ? 70 : 2;
+      const maxTarget = hardMode && p.mode === "UNDER" ? 30 : 98;
+      const clampTarget = (value: number) => (hardMode ? Math.min(maxTarget, Math.max(minTarget, value)) : value);
+      return (
+        <div className="rounded-2xl border border-line bg-panel p-5">
+          <h2 className="text-sm font-semibold text-ink">Settings</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {(["UNDER", "OVER"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onChange({ mode, target: clampTarget(p.target) } as GameParams)}
               className={`rounded-xl border px-3 py-2 text-sm font-medium ${
                 p.mode === mode
                   ? "border-primary-light bg-primary-light/15 text-ink"
@@ -469,17 +508,17 @@ function Controls({
           Target: {p.target}%
         </label>
         <input
-          type="range"
-          min={2}
-          max={98}
-          value={p.target}
-          onChange={(event) => onChange({ mode: p.mode, target: Number(event.target.value) } as GameParams)}
-          className="mt-2 w-full accent-[#7C5CFF]"
-        />
-        <div className="mt-1 flex justify-between text-[11px] text-muted">
-          <span>2%</span>
-          <span>98%</span>
-        </div>
+                  type="range"
+                  min={minTarget}
+                  max={maxTarget}
+                  value={p.target}
+                  onChange={(event) => onChange({ mode: p.mode, target: clampTarget(Number(event.target.value)) } as GameParams)}
+                  className="mt-2 w-full accent-[#7C5CFF]"
+                />
+                <div className="mt-1 flex justify-between text-[11px] text-muted">
+                  <span>{minTarget}%</span>
+                  <span>{maxTarget}%</span>
+                </div>
       </div>
     );
   }
@@ -490,59 +529,69 @@ function Controls({
       <div className="rounded-2xl border border-line bg-panel p-5">
         <h2 className="text-sm font-semibold text-ink">Target multiplier</h2>
         <input
-          type="number"
-          min={1.01}
-          max={1000}
-          step={0.01}
-          value={p.target}
-          onChange={(event) => onChange({ target: Number(event.target.value) } as GameParams)}
-          className="mt-3 w-full rounded-xl border border-line bg-panel2 px-3 py-2 font-mono text-ink outline-none focus:border-primary-light/60"
-        />
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          Win chance is 99 / target, so the house edge stays near 1%.
-        </p>
+                  type="number"
+                  min={hardMode ? 3.3 : 1.01}
+                  max={1000}
+                  step={0.01}
+                  value={p.target}
+                  onChange={(event) => onChange({ target: Number(event.target.value) } as GameParams)}
+                  className="mt-3 w-full rounded-xl border border-line bg-panel2 px-3 py-2 font-mono text-ink outline-none focus:border-primary-light/60"
+                />
+                <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                  Win chance is 99 / target, so the house edge stays near 1%.
+                  {hardMode ? " Hard mode minimum is 3.30x (about 30% win chance)." : ""}
+                </p>
       </div>
     );
   }
 
   if (game === "MINES") {
-    const p = params as { mines: number; picks: number };
-    const maxPicks = 25 - p.mines;
-    const safePicks = Math.min(p.picks, maxPicks);
-    return (
-      <div className="rounded-2xl border border-line bg-panel p-5">
-        <h2 className="text-sm font-semibold text-ink">Grid</h2>
-        <label className="mt-3 block text-[11px] uppercase tracking-wide text-muted">
-          Mines: {p.mines}
-        </label>
-        <input
-          type="range"
-          min={3}
-          max={15}
-          value={p.mines}
-          onChange={(event) => {
-            const mines = Number(event.target.value);
-            onChange({ mines, picks: Math.min(p.picks, 25 - mines) } as GameParams);
-          }}
-          className="mt-2 w-full accent-[#7C5CFF]"
-        />
-        <label className="mt-4 block text-[11px] uppercase tracking-wide text-muted">
-          Revealed: {safePicks}
-        </label>
-        <input
-          type="range"
-          min={1}
-          max={maxPicks}
-          value={safePicks}
-          onChange={(event) => onChange({ mines: p.mines, picks: Number(event.target.value) } as GameParams)}
-          className="mt-2 w-full accent-[#7C5CFF]"
-        />
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          {safePicks} of {25 - p.mines} safe cells to clear. Win chance {(winChance("MINES", { mines: p.mines, picks: safePicks }) ?? 0).toFixed(2)}%.
-        </p>
-      </div>
-    );
-  }
+      const p = params as { mines: number; picks: number };
+      const maxPicks = 25 - p.mines;
+      const safePicks = Math.min(p.picks, maxPicks);
+      const minMines = hardMode ? 8 : 3;
+      const minPicks = hardMode ? 3 : 1;
+      return (
+        <div className="rounded-2xl border border-line bg-panel p-5">
+          <h2 className="text-sm font-semibold text-ink">Grid</h2>
+          <label className="mt-3 block text-[11px] uppercase tracking-wide text-muted">
+            Mines: {p.mines}
+          </label>
+          <input
+            type="range"
+            min={minMines}
+            max={15}
+            value={p.mines}
+            onChange={(event) => {
+              const mines = Number(event.target.value);
+              const nextPicks = Math.min(Math.max(p.picks, minPicks), 25 - mines);
+              onChange({ mines, picks: nextPicks } as GameParams);
+            }}
+            className="mt-2 w-full accent-[#7C5CFF]"
+          />
+          <label className="mt-4 block text-[11px] uppercase tracking-wide text-muted">
+            Revealed: {safePicks}
+          </label>
+          <input
+            type="range"
+            min={minPicks}
+            max={maxPicks}
+            value={safePicks}
+            onChange={(event) =>
+              onChange({
+                mines: p.mines,
+                picks: Math.min(Math.max(Number(event.target.value), minPicks), maxPicks),
+              } as GameParams)
+            }
+            className="mt-2 w-full accent-[#7C5CFF]"
+          />
+          <p className="mt-2 text-[11px] leading-relaxed text-muted">
+            {safePicks} of {25 - p.mines} safe cells to clear. Win chance {(winChance("MINES", { mines: p.mines, picks: safePicks }) ?? 0).toFixed(2)}%.
+            {hardMode ? " Hard mode needs 8+ mines and 3+ picks." : ""}
+          </p>
+        </div>
+      );
+    }
 
   if (game === "CRASH") {
     const p = params as { autoCashout: number };
@@ -550,17 +599,18 @@ function Controls({
       <div className="rounded-2xl border border-line bg-panel p-5">
         <h2 className="text-sm font-semibold text-ink">Auto cash-out</h2>
         <input
-          type="number"
-          min={1.01}
-          max={1000}
-          step={0.01}
-          value={p.autoCashout}
-          onChange={(event) => onChange({ autoCashout: Number(event.target.value) } as GameParams)}
-          className="mt-3 w-full rounded-xl border border-line bg-panel2 px-3 py-2 font-mono text-ink outline-none focus:border-primary-light/60"
-        />
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          The round resolves immediately in this build: if the crash point is at or above your cash-out, you are paid at that multiplier.
-        </p>
+                  type="number"
+                  min={hardMode ? 3.3 : 1.01}
+                  max={1000}
+                  step={0.01}
+                  value={p.autoCashout}
+                  onChange={(event) => onChange({ autoCashout: Number(event.target.value) } as GameParams)}
+                  className="mt-3 w-full rounded-xl border border-line bg-panel2 px-3 py-2 font-mono text-ink outline-none focus:border-primary-light/60"
+                />
+                <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                  The round resolves immediately in this build: if the crash point is at or above your cash-out, you are paid at that multiplier.
+                  {hardMode ? " Hard mode minimum is 3.30x (about 30% win chance)." : ""}
+                </p>
       </div>
     );
   }
@@ -568,9 +618,10 @@ function Controls({
   return (
     <div className="rounded-2xl border border-line bg-panel p-5">
       <h2 className="text-sm font-semibold text-ink">Board</h2>
-      <p className="mt-2 text-[11px] leading-relaxed text-muted">
-        Fixed 8-row Plinko board with 9 buckets. The outcome comes from the round hash.
-      </p>
+            <p className="mt-2 text-[11px] leading-relaxed text-muted">
+              Fixed 8-row Plinko board with 9 buckets. The outcome comes from the round hash.
+              {hardMode ? " High risk: only the center bucket pays (~72.7% loss rate)." : ""}
+            </p>
     </div>
   );
 }

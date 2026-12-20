@@ -484,6 +484,7 @@ model Trade {
   settlementPrice  Decimal?         @db.Decimal(24,8)
   payout           Decimal          @default(0) @db.Decimal(18,2)
   status           TradeStatus      @default(OPEN)
+  policy           String           @default("MARKET")
   idempotencyKey   String
   priceSource      String           @default("SIMULATOR")
   engineVersion    String           @default("1.0.0")

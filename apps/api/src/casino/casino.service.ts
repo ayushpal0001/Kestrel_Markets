@@ -2,6 +2,8 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService } from "../ledger/ledger.service";
+import { env } from "../config/env";
+import { assertHardModeParams } from "./hard-mode";
 import {
   GAMES,
   generateServerSeed,
@@ -11,6 +13,7 @@ import {
   type GameId,
   type GameOutcome,
   type GameParams,
+  type PlinkoParams,
 } from "./fair";
 
 const DEMO = "DEMO" as const;
@@ -110,6 +113,14 @@ export class CasinoService {
       );
     }
 
+    // Demo hard mode defaults Plinko to its high-risk table; the client may opt into
+    // high explicitly, but low is rejected by assertHardModeParams.
+    const plinko = input.game === "PLINKO" ? (input.params as PlinkoParams) : null;
+    const params: GameParams = plinko && env.harshMode && plinko.risk === undefined
+      ? { ...plinko, risk: "high" }
+      : input.params;
+    assertHardModeParams(input.game, params, env.harshMode);
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const lockedSeeds = await tx.$queryRaw<Array<Omit<SeedRow, "id"> & { id: string }>>`
@@ -141,7 +152,7 @@ export class CasinoService {
 
         if (!seed) throw new BadRequestException("Casino seed not available");
 
-        const derivation = playRound(input.game, input.params, seed.serverSeed, seed.clientSeed, seed.nonce);
+        const derivation = playRound(input.game, params, seed.serverSeed, seed.clientSeed, seed.nonce);
         const payoutCents = settleStake(betCents, derivation.outcome);
 
         const lockedWallets = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
