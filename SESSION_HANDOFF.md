@@ -45,7 +45,7 @@ Status: done, built, tested and verified over HTTP. Commit to be recorded on pus
 
 ## Phase 4 simulated sportsbook (2026-12-20)
 
-Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Commit to be recorded on push.
+Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Commit `5c135ad` (pushed to origin/main).
 
 - Schema: `Sport`, `League`, `SportsEvent` (scorePlan JSON, status, scores, duration), `SportsMarket` (kind/line/status), `SportsSelection` (odds/previousOdds/result), `SportsBet` (stake/totalOdds/potentialPayout/status/result/payout/effectiveOdds/cashOut), `SportsBetSelection`. Migration `20261220072151_add_sportsbook`.
 - Engine: `apps/api/src/sports/sports.engine.ts` — `settleBet` (accumulator push repricing, any loss loses, any void voids), `cashOutQuote` (current combined odds, 8% book margin), `resolveEventSelections` (2-way/3-way moneyline, handicap, totals, abandoned void). 12 vitest tests.
@@ -119,8 +119,8 @@ Status: built, migrated, seeded, tested and verified over HTTP plus a real brows
 
 ## Paused state
 
-- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean.
-- HEAD `d124ce3` (Phase 3 casino) is committed and pushed; the working tree was clean after the docs follow-up. API deployed on Railway is still `952645a` (pre-casino) at https://api-production-f2c90e01.up.railway.app with `REAL_MONEY_ENABLED=false`; no Vercel project yet, so the web app is not deployed. When deploying, set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS`. Real money off.
+- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean after `5c135ad`.
+- HEAD `5c135ad` (Phase 4 sportsbook: API, engine, seed, web UI, docs) is committed and pushed. Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the sportsbook build; the DB has 9 sports, 17 leagues and 153 events. Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
 
 ## Next steps
 
