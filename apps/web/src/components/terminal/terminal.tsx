@@ -20,6 +20,7 @@ import { apiFetch, assetsApi, authApi } from "@/lib/api";
 import type { Asset, Trade, User } from "@/lib/types";
 import { countdown, formatDateTime, formatMoney, formatPayout } from "@/lib/format";
 import { PriceChart, type Candle } from "@/components/terminal/price-chart";
+import { Art } from "@/components/ui/art";
 import { CountUp } from "@/components/ui/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -232,20 +233,23 @@ export function Terminal() {
       <div className="flex min-h-screen items-center justify-center bg-bg px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle>Log in to trade</CardTitle>
-            <p className="text-sm text-muted">Your demo wallet and open trades are waiting.</p>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Link href={`/${locale}/login`}>
-              <Button className="w-full">Log in</Button>
-            </Link>
-            <Link href={`/${locale}/signup`}>
-              <Button variant="secondary" className="w-full">Create a free demo account</Button>
-            </Link>
-            <p className="pt-2 text-center text-[11px] leading-relaxed text-muted">
-              <LockKeyhole className="mr-1 inline h-3.5 w-3.5" /> Simulation mode: virtual funds, simulated prices.
-            </p>
-          </CardContent>
+                      <CardTitle>Log in to trade</CardTitle>
+                      <p className="text-sm text-muted">Your demo wallet and open trades are waiting.</p>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      <div className="mx-auto h-32 w-56 overflow-hidden rounded-2xl">
+                        <Art src="terminal-illustration.svg" alt="" decorative className="h-full w-full object-cover animate-float-slow" eager />
+                      </div>
+                      <Link href={`/${locale}/login`}>
+                        <Button className="w-full">Log in</Button>
+                      </Link>
+                      <Link href={`/${locale}/signup`}>
+                        <Button variant="secondary" className="w-full">Create a free demo account</Button>
+                      </Link>
+                      <p className="pt-2 text-center text-[11px] leading-relaxed text-muted">
+                        <LockKeyhole className="mr-1 inline h-3.5 w-3.5" /> Simulation mode: virtual funds, simulated prices.
+                      </p>
+                    </CardContent>
         </Card>
       </div>
     );
@@ -580,12 +584,13 @@ export function Terminal() {
           </CardHeader>
           <CardContent>
             {trades.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-line p-8 text-center">
-                <p className="text-sm font-medium text-ink">No trades yet</p>
-                <p className="mt-1 text-xs text-muted">Place a $10 UP trade with a 30-second expiry to see the full lifecycle here.</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
+                          <div className="rounded-xl border border-dashed border-line p-6 text-center">
+                            <Art src="empty-trades.svg" alt="" decorative className="mx-auto h-32 w-auto max-w-[280px] animate-float" eager />
+                            <p className="mt-3 text-sm font-medium text-ink">No trades yet</p>
+                            <p className="mt-1 text-xs text-muted">Place a $10 UP trade with a 30-second expiry to see the full lifecycle here.</p>
+                          </div>
+                        ) : (
+                          <div className="overflow-x-auto">
                 <table className="w-full min-w-[820px] text-left text-sm">
                   <thead className="text-[10px] uppercase tracking-wide text-muted">
                     <tr>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="title desc">
+  <title id="title">A kite flying over a chart sky</title>
+  <desc id="desc">A bright purple kite with a curving tail floats above a soft blue sky with stars and a rising line.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E0E7FF" />
+      <stop offset="100%" stop-color="#F0FDFA" />
+    </linearGradient>
+    <linearGradient id="kite" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#EC4899" />
+    </linearGradient>
+    <style>
+      .bob { animation: kfBob 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .twinkle { animation: kfTwinkle 2.4s ease-in-out infinite; }
+      .slow { animation: kfSlow 7s ease-in-out infinite; }
+      @keyframes kfBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+      @keyframes kfTwinkle { 0%,100% { opacity: .45; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+      @keyframes kfSlow { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(2deg); } }
+      @media (prefers-reduced-motion: reduce) { .bob, .twinkle, .slow { animation: none; } }
+    </style>
+  </defs>
+  <rect width="640" height="420" rx="32" fill="url(#sky)" />
+  <circle cx="90" cy="80" r="46" fill="#FFFFFF" opacity=".45" />
+  <circle cx="120" cy="92" r="30" fill="#FFFFFF" opacity=".35" />
+  <circle cx="560" cy="70" r="54" fill="#FFFFFF" opacity=".35" />
+  <circle cx="590" cy="92" r="32" fill="#FFFFFF" opacity=".28" />
+  <g fill="#F59E0B">
+    <circle cx="120" cy="150" r="4" class="twinkle" />
+    <circle cx="210" cy="90" r="3" class="twinkle" style="animation-delay:.4s" />
+    <circle cx="520" cy="150" r="4" class="twinkle" style="animation-delay:.8s" />
+    <circle cx="600" cy="220" r="3" class="twinkle" style="animation-delay:1.2s" />
+    <circle cx="70" cy="260" r="3" class="twinkle" style="animation-delay:1.6s" />
+  </g>
+  <path d="M0 340 C 120 290 220 360 340 320 S 540 270 640 310" fill="none" stroke="#FFFFFF" stroke-width="3" opacity=".55" />
+  <path d="M40 360 C 160 320 250 380 380 340 S 550 300 640 330" fill="none" stroke="#A78BFA" stroke-width="4" stroke-linecap="round" opacity=".55" />
+  <g class="slow">
+    <rect x="470" y="280" width="120" height="80" rx="20" fill="#FFFFFF" opacity=".75" />
+    <path d="M492 330 L520 306 L546 326 L574 300 L588 316" fill="none" stroke="#22C55E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="592" cy="292" r="7" fill="#F59E0B" />
+  </g>
+  <g class="bob">
+    <path d="M320 118 L438 214 L320 310 L202 214 Z" fill="url(#kite)" stroke="#6D28D9" stroke-width="4" stroke-linejoin="round" />
+    <path d="M320 214 L372 158 M320 214 L268 158" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity=".9" />
+    <circle cx="320" cy="214" r="9" fill="#FFFFFF" stroke="#6D28D9" stroke-width="3" />
+    <path d="M320 310 C 280 360 360 380 320 420" fill="none" stroke="#F472B6" stroke-width="5" stroke-linecap="round" opacity=".9" />
+    <path d="M320 330 C 300 356 344 366 326 392 M320 350 C 340 372 306 384 324 404" fill="none" stroke="#F472B6" stroke-width="4" stroke-linecap="round" opacity=".65" />
+  </g>
+  <g fill="#F59E0B">
+    <path d="M520 74l5 12 12 5-12 5-5 12-5-12-12-5 12-5Z" class="twinkle" />
+    <path d="M120 320l4 9 9 4-9 4-4 9-4-9-9-4 9-4Z" class="twinkle" style="animation-delay:.7s" />
+  </g>
+</svg>

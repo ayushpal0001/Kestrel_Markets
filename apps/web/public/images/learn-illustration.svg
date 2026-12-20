@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="title desc">
+  <title id="title">An owl reading a book with a lightbulb</title>
+  <desc id="desc">A friendly purple owl sits with an open book, while a glowing lightbulb and stars surround it.</desc>
+  <defs>
+    <linearGradient id="learnBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EDE9FE" />
+      <stop offset="100%" stop-color="#CFFAFE" />
+    </linearGradient>
+    <linearGradient id="owlBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="100%" stop-color="#6D28D9" />
+    </linearGradient>
+    <style>
+      .bob { animation: kfBob 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .twinkle { animation: kfTwinkle 2.6s ease-in-out infinite; }
+      .glow { animation: kglow 2.8s ease-in-out infinite; }
+      @keyframes kfBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+      @keyframes kfTwinkle { 0%,100% { opacity: .45; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+      @keyframes kglow { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .bob, .twinkle, .glow { animation: none; } }
+    </style>
+  </defs>
+  <rect width="640" height="420" rx="32" fill="url(#learnBg)" />
+  <circle cx="110" cy="100" r="60" fill="#FFFFFF" opacity=".4" />
+  <circle cx="540" cy="320" r="70" fill="#FFFFFF" opacity=".35" />
+  <g fill="#F59E0B">
+    <circle cx="150" cy="150" r="4" class="twinkle" />
+    <circle cx="500" cy="120" r="3" class="twinkle" style="animation-delay:.5s" />
+    <circle cx="560" cy="260" r="4" class="twinkle" style="animation-delay:1s" />
+    <circle cx="120" cy="300" r="3" class="twinkle" style="animation-delay:1.4s" />
+  </g>
+  <g class="bob">
+    <ellipse cx="320" cy="250" rx="120" ry="110" fill="url(#owlBody)" stroke="#4C1D95" stroke-width="3" />
+    <path d="M230 210c-26-20-20-58 10-74 20-12 42-4 54 12 10-24 30-34 50-26 24 10 34 34 22 58 18 20 12 52-16 68-26 14-58 8-84-8-22-14-32-34-34-56Z" fill="#EDE9FE" stroke="#A78BFA" stroke-width="3" />
+    <circle cx="276" cy="220" r="28" fill="#FFFFFF" />
+    <circle cx="364" cy="220" r="28" fill="#FFFFFF" />
+    <circle cx="284" cy="224" r="11" fill="#1E1B4B" />
+    <circle cx="356" cy="224" r="11" fill="#1E1B4B" />
+    <circle cx="288" cy="219" r="3.5" fill="#FFFFFF" />
+    <circle cx="360" cy="219" r="3.5" fill="#FFFFFF" />
+    <path d="M304 252h32l-16 22Z" fill="#F59E0B" stroke="#B45309" stroke-width="2" />
+    <path d="M292 286c16 14 40 14 56 0" fill="none" stroke="#4C1D95" stroke-width="4" stroke-linecap="round" />
+    <circle cx="238" cy="272" r="14" fill="#F9A8D4" opacity=".6" />
+    <circle cx="402" cy="272" r="14" fill="#F9A8D4" opacity=".6" />
+    <path d="M218 292c-24-4-36-24-30-46 8-28 38-38 62-30 14 5 24 16 28 30" fill="none" stroke="#4C1D95" stroke-width="4" stroke-linecap="round" />
+    <path d="M422 292c24-4 36-24 30-46-8-28-38-38-62-30-14 5-24 16-28 30" fill="none" stroke="#4C1D95" stroke-width="4" stroke-linecap="round" />
+    <ellipse cx="320" cy="360" rx="70" ry="18" fill="#4C1D95" opacity=".25" />
+  </g>
+  <g transform="translate(470 120)">
+    <path d="M0 42h48M24 0v42M-8 28h64" stroke="#F59E0B" stroke-width="6" stroke-linecap="round" />
+    <path d="M-14 42h76v34c0 12-12 22-26 22s-26-10-26-22Z" fill="#FDE68A" stroke="#D97706" stroke-width="3" class="glow" />
+    <path d="M-6 54h48" stroke="#D97706" stroke-width="4" stroke-linecap="round" />
+  </g>
+  <g transform="translate(120 300)">
+    <path d="M0 0h96v64H0Z" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="3" rx="8" />
+    <path d="M12 16h72M12 32h72M12 48h48" stroke="#C4B5FD" stroke-width="5" stroke-linecap="round" />
+    <path d="M24 56l16-16 12 10 20-24" fill="none" stroke="#22C55E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

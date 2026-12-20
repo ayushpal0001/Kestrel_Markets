@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Headset, Search } from "lucide-react";
+import { BookOpen, Headset, Play, Search } from "lucide-react";
+import { Art } from "@/components/ui/art";
 import { EducationQuiz } from "@/components/education/education-quiz";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -168,7 +169,14 @@ export function EducationHub() {
                 </CardHeader>
                 <CardContent>
                   <CardDescription>{video.description}</CardDescription>
-                  <div className="mt-4 aspect-video rounded-xl border border-line bg-panel2/60" />
+                  <div className="relative mt-4 overflow-hidden rounded-xl border border-line bg-panel2/60">
+                    <Art src="video-thumbnail.svg" alt="" decorative className="aspect-video w-full object-cover" eager />
+                    <span className="absolute inset-0 grid place-items-center">
+                      <span className="grid h-12 w-12 place-items-center rounded-full bg-bg/85 text-ink shadow-card backdrop-blur">
+                        <Play className="h-5 w-5 translate-x-0.5" />
+                      </span>
+                    </span>
+                  </div>
                   <p className="mt-2 text-center text-[11px] text-muted">Video placeholder · lesson content in the full hub</p>
                 </CardContent>
               </Card>

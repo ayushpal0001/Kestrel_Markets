@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { ArrowRight, Lightbulb, RotateCcw, Star } from "lucide-react";
+import { Art } from "@/components/ui/art";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Confetti } from "@/components/ui/confetti";
 
 type Question = {
   prompt: string;
@@ -106,21 +108,24 @@ export function EducationQuiz() {
   if (done) {
     const perfect = score === questions.length;
     return (
-      <Card className="overflow-hidden">
-        <CardHeader className="items-center text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gold/15 text-gold">
-            <Star className="h-6 w-6" />
-          </span>
-          <CardTitle className="mt-3 text-xl">Quiz complete</CardTitle>
-          <p className="text-sm text-muted">
-            {perfect ? "Perfect score. You know the basics." : `You scored ${score} of ${questions.length}. Try again to beat it.`}
-          </p>
-        </CardHeader>
-        <CardContent className="text-center">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-3xl font-semibold text-gold">
-            {score}
-            <span className="ml-0.5 text-sm text-muted">/{questions.length}</span>
-          </div>
+      <>
+        <Confetti active={perfect} />
+        <Card className="overflow-hidden">
+          <CardHeader className="items-center text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gold/15 text-gold">
+              <Star className="h-6 w-6" />
+            </span>
+            <CardTitle className="mt-3 text-xl">Quiz complete</CardTitle>
+            <p className="text-sm text-muted">
+              {perfect ? "Perfect score. You know the basics." : `You scored ${score} of ${questions.length}. Try again to beat it.`}
+            </p>
+          </CardHeader>
+          <CardContent className="text-center">
+            <Art src="quiz-illustration.svg" alt="" decorative className="mx-auto h-28 w-auto max-w-[240px]" />
+            <div className="mx-auto mt-2 flex h-20 w-20 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-3xl font-semibold text-gold animate-pop">
+              {score}
+              <span className="ml-0.5 text-sm text-muted">/{questions.length}</span>
+            </div>
           <div className="mt-4 flex justify-center">
             <button
               type="button"
@@ -131,7 +136,8 @@ export function EducationQuiz() {
             </button>
           </div>
         </CardContent>
-      </Card>
+        </Card>
+      </>
     );
   }
 

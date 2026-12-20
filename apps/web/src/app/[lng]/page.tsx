@@ -20,6 +20,7 @@ import {
 import { MiniChart } from "@/components/landing/mini-chart";
 import { Ticker } from "@/components/landing/ticker";
 import { CountUp, Mascot, PredictionGame, Reveal } from "@/components/ui/motion";
+import { Art } from "@/components/ui/art";
 import { AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -276,6 +277,15 @@ export default function HomePage() {
                 <p className="tabular text-sm font-semibold text-ink">00:30</p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="px-4 sm:px-6">
+        <div className="relative mx-auto max-w-[1400px] overflow-hidden rounded-3xl border border-line bg-panel shadow-card">
+          <Art src="hero-kite.svg" alt="A kite flying over a chart sky" className="w-full animate-float-slow" eager />
+          <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-line bg-bg/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur">
+            <Sparkles className="h-4 w-4 text-gold" /> Play. Practice. Learn.
           </div>
         </div>
       </section>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">A playful stadium with a scoreboard and ball</title>
+  <desc id="desc">A simple stadium with a scoreboard, a bouncing ball and stars under a warm gradient sky.</desc>
+  <defs>
+    <linearGradient id="sportsBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7" />
+      <stop offset="100%" stop-color="#E0E7FF" />
+    </linearGradient>
+    <style>
+      .bounce { animation: kfBounce 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+      .pulse { animation: kfPulse 2.4s ease-in-out infinite; }
+      .twinkle { animation: kfTwinkle 2.6s ease-in-out infinite; }
+      @keyframes kfBounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-18px); } }
+      @keyframes kfPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+      @keyframes kfTwinkle { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .bounce, .pulse, .twinkle { animation: none; } }
+    </style>
+  </defs>
+  <rect width="640" height="360" rx="32" fill="url(#sportsBg)" />
+  <circle cx="100" cy="90" r="55" fill="#FFFFFF" opacity=".5" />
+  <circle cx="560" cy="80" r="45" fill="#FFFFFF" opacity=".4" />
+  <path d="M0 250h640v110H0Z" fill="#FCD34D" opacity=".7" />
+  <path d="M0 250h640v40H0Z" fill="#F59E0B" opacity=".65" />
+  <rect x="190" y="90" width="260" height="120" rx="22" fill="#FFFFFF" stroke="#F59E0B" stroke-width="4" />
+  <text x="320" y="142" text-anchor="middle" font-family="Inter, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B">2 - 1</text>
+  <text x="320" y="178" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="600" fill="#6B7280">LIVE SIMULATION</text>
+  <g class="pulse">
+    <circle cx="480" cy="140" r="8" fill="#22C55E" />
+  </g>
+  <g class="bounce">
+    <circle cx="500" cy="210" r="26" fill="#EF4444" stroke="#B91C1C" stroke-width="3" />
+    <path d="M486 210l10-12 10 12-10 12Z" fill="#FFFFFF" opacity=".9" />
+  </g>
+  <g fill="#F59E0B">
+    <path d="M140 140l5 12 12 5-12 5-5 12-5-12-12-5 12-5Z" class="twinkle" />
+    <circle cx="540" cy="300" r="5" class="twinkle" style="animation-delay:.7s" />
+  </g>
+  <path d="M0 310c120-30 220 20 340-8s240-30 300-10" fill="none" stroke="#FFFFFF" stroke-width="4" opacity=".6" />
+</svg>

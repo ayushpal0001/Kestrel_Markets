@@ -11,6 +11,7 @@ import { sportsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { SportSummary, SportsBet, SportsEvent, SportsMarket, SportsSelection } from "@/lib/types";
+import { Art } from "@/components/ui/art";
 import { CircleDollarSign, LogIn, Search, Trophy, Wallet, X } from "lucide-react";
 
 type FilterStatus = "ALL" | "UPCOMING" | "LIVE" | "FINISHED";
@@ -236,6 +237,13 @@ export function SportsBook() {
             )}
           </div>
         </header>
+
+        <div className="relative mt-4 h-[220px] overflow-hidden rounded-3xl border border-line sm:h-[280px]">
+          <Art src="sports-illustration.svg" alt="" decorative className="h-full w-full object-cover animate-float-slow" eager />
+          <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full border border-line bg-bg/85 px-3 py-1.5 text-[11px] font-medium text-ink backdrop-blur">
+            <span className="h-1.5 w-1.5 rounded-full bg-up" /> Simulated odds
+          </div>
+        </div>
 
         {!user && (
           <Card className="mt-4 flex flex-wrap items-center justify-between gap-3 p-4">

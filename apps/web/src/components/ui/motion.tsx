@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Sparkles, Star } from "lucide-react";
+import { ArrowDown, ArrowUp, Flame, Sparkles, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function prefersReducedMotion() {
@@ -274,7 +274,7 @@ export function PredictionGame({ className }: { className?: string }) {
           <span className="text-xs text-muted">
             {result === null ? "50/50 practice guess" : won ? "You guessed it" : "Not this time"}
           </span>
-          <span className={cn("tabular text-sm font-semibold", won ? "text-up" : result === "LOSS" ? "text-down" : "text-ink")}>
+          <span className={cn("tabular text-sm font-semibold", won ? "animate-pop text-up" : result === "LOSS" ? "text-down" : "text-ink")}>
             {result === "WIN" ? "+10 stars" : result === "LOSS" ? "0 stars" : "—"}
           </span>
         </div>
@@ -312,7 +312,10 @@ export function PredictionGame({ className }: { className?: string }) {
       <div className="mt-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 text-[11px] text-muted">
           <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 text-gold" /> {points}</span>
-          <span className="inline-flex items-center gap-1">Streak {streak}</span>
+          <span className="inline-flex items-center gap-1">
+          {streak > 0 && <Flame className="h-3.5 w-3.5 text-orange-500" />}
+          Streak {streak}
+        </span>
           <span>Best {best}</span>
         </div>
         <button
