@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatMoney, formatDateTime } from "@/lib/format";
@@ -117,6 +117,12 @@ export function CasinoGame({ game }: { game: CasinoGameId }) {
 
   const amount = Number.isFinite(bet) ? Math.round(bet * 100) / 100 : 0;
 
+  const [autoEnabled, setAutoEnabled] = useState(false);
+  const [autoTarget, setAutoTarget] = useState(10);
+  const [autoRunning, setAutoRunning] = useState(false);
+  const [autoPlaced, setAutoPlaced] = useState(0);
+  const autoStopRef = useRef(false);
+
   const quote = useMemo(() => {
     const multiplier = quoteMultiplier(game, params);
     const amount = Number.isFinite(bet) && bet > 0 ? bet : 0;
@@ -126,6 +132,29 @@ export function CasinoGame({ game }: { game: CasinoGameId }) {
       chance: winChance(game, params),
     };
   }, [game, params, bet]);
+
+  const placeRoundOnce = async (): Promise<CasinoRound> => {
+    const payload: Record<string, unknown> = {
+      game,
+      bet: amount,
+      params,
+      idempotencyKey: crypto.randomUUID(),
+    };
+    // An empty client seed is omitted: the API treats it as "use the current one".
+    if (clientSeed) payload.clientSeed = clientSeed;
+
+    const created = await apiFetch<CasinoRound>("/casino/rounds", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    setRound(created);
+    setSelectedId(created.id);
+    setVerification(null);
+    setNotice(created.won ? `Won ${money(created.payout)}` : `Lost ${money(created.bet)}`);
+    await refresh();
+    await Promise.all([loadHistory(), loadFair()]);
+    return created;
+  };
 
   const play = async () => {
     setError("");
@@ -140,30 +169,45 @@ export function CasinoGame({ game }: { game: CasinoGameId }) {
     }
     setPlacing(true);
     try {
-      const payload: Record<string, unknown> = {
-        game,
-        bet: amount,
-        params,
-        idempotencyKey: crypto.randomUUID(),
-      };
-      // An empty client seed is omitted: the API treats it as "use the current one".
-      if (clientSeed) payload.clientSeed = clientSeed;
-
-      const created = await apiFetch<CasinoRound>("/casino/rounds", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      setRound(created);
-      setSelectedId(created.id);
-      setVerification(null);
-      setNotice(created.won ? `Won ${money(created.payout)}` : `Lost ${money(created.bet)}`);
-      await refresh();
-      await Promise.all([loadHistory(), loadFair()]);
+      await placeRoundOnce();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not place the bet.");
     } finally {
       setPlacing(false);
     }
+  };
+
+  const startAuto = async () => {
+    if (autoRunning) return;
+    if (!Number.isFinite(amount) || amount < 0.1) {
+      setError("Minimum bet is USD 0.10.");
+      return;
+    }
+    setError("");
+    setNotice("");
+    autoStopRef.current = false;
+    setAutoRunning(true);
+    setAutoPlaced(0);
+    let placed = 0;
+    try {
+      while (placed < autoTarget && !autoStopRef.current) {
+        await placeRoundOnce();
+        placed += 1;
+        setAutoPlaced(placed);
+        if (placed < autoTarget) await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    } catch (caught) {
+      if (!autoStopRef.current) {
+        setError(caught instanceof Error ? caught.message : "Auto-bet stopped.");
+      }
+    } finally {
+      if (!autoStopRef.current) setAutoRunning(false);
+    }
+  };
+
+  const stopAuto = () => {
+    autoStopRef.current = true;
+    setAutoRunning(false);
   };
 
   const verifySelected = async () => {
@@ -308,12 +352,53 @@ export function CasinoGame({ game }: { game: CasinoGameId }) {
 
                 <button
                   type="button"
-                  disabled={placing}
+                  disabled={placing || autoRunning}
                   onClick={() => void play()}
                   className="mt-4 w-full rounded-xl bg-primary-light px-4 py-3 text-sm font-semibold text-white transition-opacity disabled:opacity-50"
                 >
-                  {placing ? "Placing…" : `Place ${money(amount)} bet`}
+                  {autoRunning ? "Auto-betting…" : placing ? "Placing…" : `Place ${money(amount)} bet`}
                 </button>
+                <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
+                  <label className="flex flex-1 items-center gap-2 text-xs text-muted">
+                    <input
+                      type="checkbox"
+                      checked={autoEnabled}
+                      onChange={(event) => setAutoEnabled(event.target.checked)}
+                      disabled={autoRunning}
+                      className="h-4 w-4 accent-[#7C5CFF]"
+                    />
+                    Auto bet
+                  </label>
+                  <select
+                    value={autoTarget}
+                    onChange={(event) => setAutoTarget(Number(event.target.value))}
+                    disabled={autoRunning}
+                    className="rounded-lg border border-line bg-panel2 px-2 py-1 text-xs text-ink"
+                    aria-label="Auto-bet target"
+                  >
+                    {[5, 10, 25, 50, 100].map((value) => (
+                      <option key={value} value={value}>{value}</option>
+                    ))}
+                  </select>
+                  {autoRunning ? (
+                    <button
+                      type="button"
+                      onClick={stopAuto}
+                      className="rounded-lg bg-down/15 px-2.5 py-1 text-xs font-medium text-down"
+                    >
+                      Stop ({autoPlaced}/{autoTarget})
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void startAuto()}
+                      disabled={!autoEnabled}
+                      className="rounded-lg border border-line bg-panel2 px-2.5 py-1 text-xs text-muted disabled:opacity-40"
+                    >
+                      Start
+                    </button>
+                  )}
+                </div>
                 {error && <p className="mt-2 text-xs text-down">{error}</p>}
                 {notice && <p className="mt-2 text-xs text-up">{notice}</p>}
                 <p className="mt-3 text-[11px] leading-relaxed text-muted">

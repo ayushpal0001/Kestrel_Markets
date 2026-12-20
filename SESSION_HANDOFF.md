@@ -29,7 +29,8 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 - API: `POST /casino/rounds`, `GET /casino/history?limit=`, `GET /casino/provably-fair`, wired through `CasinoModule` in `AppModule`. One transaction per round: lock seed + wallet, debit stake, credit payout, write `CASINO_STAKE`/`CASINO_WIN` ledger rows, increment nonce. Idempotent per `(userId, idempotencyKey)`; bet bounds and insufficient funds rejected.
 - Web: `/en/casino` lobby (five games, RTP/edge, fairness explanation) and `/en/casino/[game]` with a shared bet panel, per-game controls, result stage (Dice bar, Limbo target, Mines 5x5 grid, Plinko board, Crash point), recent rounds, and a provably-fair panel that rehashes the revealed seed and recomputes win/multiplier/payout in the browser via Web Crypto. `apps/web/src/lib/fair.ts` mirrors the engine and `verifyRound()` checks the seed commitment plus the outcome.
 - Verified: API 20/20 tests, API build, web build; HTTP E2E (balance moves, idempotent repeat does not double-debit, 2/2 rounds recompute from revealed seed, client-seed reset to nonce 0, invalid params 400); browser E2E on all five games (bets, balances, verify panel). Fixed a UI bug where an empty client seed was sent and rejected by the DTO — it is now omitted.
-- Known gaps: Crash is instant (no ticking stream), Plinko is fixed at 8 rows, no auto-bet/live bets feed/slots/live tables; the Railway API is still the pre-casino deploy. (The old `LedgerEntry`-only gap was fixed on 2026-12-20 — see the ledger cutover section below.)
+- Auto-bet (2026-12-20): the bet panel has an Auto bet toggle, a 5-100 target, Start/Stop and a live `placed/target` progress; each round uses a fresh idempotency key and the loop stops on error or when stopped. Verified in a real browser on dev and prod: 5 Dice rounds placed (nonces 1-5), balance reconciled (+$29.20 for 4 wins/1 loss at $10), and the DB shows the expected rounds.
+- Known gaps: Crash is instant (no ticking stream), Plinko is fixed at 8 rows, no live bets feed/slots/live tables; the Railway API is still the pre-casino deploy. (The old `LedgerEntry`-only gap was fixed on 2026-12-20 — see the ledger cutover section below.)
 
 ## Phase 3b ledger cutover (2026-12-20)
 
@@ -113,7 +114,7 @@ Status: done, built, tested and verified over HTTP. Commit to be recorded on pus
 
 1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; then continue Phase 2.
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
-3. Phase 3 core is complete (`d124ce3`) and the ledger cutover is done (Phase 3b). Remaining Phase 3 polish: live Crash multiplier stream, auto-bet, live bets feed, a slots/live-table provider seam.
+3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), and auto-bet is shipped. Remaining Phase 3 polish: live Crash multiplier stream, live bets feed, a slots/live-table provider seam.
 4. Phase 4: sportsbook simulated feeds, bet slip, settlement/cash-out, trader tools.
 5. Phase 5: VIP/rakeback/promotions/chat/affiliates/slots mock provider.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
