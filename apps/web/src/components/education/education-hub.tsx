@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { BookOpen, Headset, Search } from "lucide-react";
+import { EducationQuiz } from "@/components/education/education-quiz";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Reveal } from "@/components/ui/motion";
 
 type Article = { slug: string; title: string; excerpt: string; category: string; readingTime: number; body: string };
 type Video = { title: string; description: string; duration: string; level: string };
@@ -97,6 +99,8 @@ export function EducationHub() {
 
   return (
     <div className="space-y-6">
+      <EducationQuiz />
+
       <div className="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4 lg:flex-row lg:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -131,19 +135,21 @@ export function EducationHub() {
       {tab === "articles" && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {(filtered as Article[]).map((article) => (
-            <Card key={article.slug} className="flex flex-col">
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge>{article.category}</Badge>
-                  <span className="text-[11px] text-muted">{article.readingTime} min read</span>
-                </div>
-                <CardTitle className="mt-2 text-base">{article.title}</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col">
-                <CardDescription>{article.excerpt}</CardDescription>
-                <p className="mt-3 text-xs leading-relaxed text-muted">{article.body}</p>
-              </CardContent>
-            </Card>
+            <Reveal key={article.slug} className="h-full">
+              <Card className="flex h-full flex-col transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-glow">
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge>{article.category}</Badge>
+                    <span className="text-[11px] text-muted">{article.readingTime} min read</span>
+                  </div>
+                  <CardTitle className="mt-2 text-base">{article.title}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-1 flex-col">
+                  <CardDescription>{article.excerpt}</CardDescription>
+                  <p className="mt-3 text-xs leading-relaxed text-muted">{article.body}</p>
+                </CardContent>
+              </Card>
+            </Reveal>
           ))}
         </div>
       )}
@@ -151,20 +157,22 @@ export function EducationHub() {
       {tab === "videos" && (
         <div className="grid gap-4 sm:grid-cols-3">
           {(filtered as Video[]).map((video) => (
-            <Card key={video.title}>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <Badge variant="blue">{video.level}</Badge>
-                  <span className="tabular text-[11px] text-muted">{video.duration}</span>
-                </div>
-                <CardTitle className="mt-2 text-base">{video.title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <CardDescription>{video.description}</CardDescription>
-                <div className="mt-4 aspect-video rounded-xl border border-line bg-panel2/60" />
-                <p className="mt-2 text-center text-[11px] text-muted">Video placeholder · lesson content in the full hub</p>
-              </CardContent>
-            </Card>
+            <Reveal key={video.title} className="h-full">
+              <Card className="h-full transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-glow">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <Badge variant="blue">{video.level}</Badge>
+                    <span className="tabular text-[11px] text-muted">{video.duration}</span>
+                  </div>
+                  <CardTitle className="mt-2 text-base">{video.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CardDescription>{video.description}</CardDescription>
+                  <div className="mt-4 aspect-video rounded-xl border border-line bg-panel2/60" />
+                  <p className="mt-2 text-center text-[11px] text-muted">Video placeholder · lesson content in the full hub</p>
+                </CardContent>
+              </Card>
+            </Reveal>
           ))}
         </div>
       )}
@@ -172,13 +180,15 @@ export function EducationHub() {
       {tab === "glossary" && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {(filtered as Term[]).map((item) => (
-            <div key={item.term} className="rounded-2xl border border-line bg-panel p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-ink">{item.term}</h3>
-                <Badge>{item.category}</Badge>
+            <Reveal key={item.term} className="h-full">
+              <div className="h-full rounded-2xl border border-line bg-panel p-5 transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-glow">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink">{item.term}</h3>
+                  <Badge>{item.category}</Badge>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-muted">{item.definition}</p>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted">{item.definition}</p>
-            </div>
+            </Reveal>
           ))}
         </div>
       )}

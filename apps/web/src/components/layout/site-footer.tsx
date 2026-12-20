@@ -6,7 +6,7 @@ import { getDictionary } from "@/lib/dictionary";
 const productLinks = [
   { label: "Markets", href: "markets" },
   { label: "Account types", href: "account-types" },
-  { label: "Deposits & withdrawals", href: "deposits" },
+  { label: "Demo & sandbox", href: "account-types" },
   { label: "Education", href: "education" },
   { label: "Tournaments", href: "tournaments" },
 ];
@@ -41,6 +41,13 @@ export function SiteFooter({ locale }: { locale: string }) {
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">
               A short-term trading terminal for practice and discovery. This environment is a simulation: virtual funds, simulated
               prices, and no real-money deposits.
+            </p>
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Under 18? Try the{" "}
+              <a className="font-medium text-accent underline-offset-2 hover:underline" href={`/${locale}/#play`}>
+                guest play-and-learn games
+              </a>{" "}
+              — no account needed.
             </p>
             <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/10 px-3 py-1 text-[11px] font-medium text-gold">
               <span className="h-1.5 w-1.5 rounded-full bg-gold" />

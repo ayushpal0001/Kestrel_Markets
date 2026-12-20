@@ -20,6 +20,7 @@ import { apiFetch, assetsApi, authApi } from "@/lib/api";
 import type { Asset, Trade, User } from "@/lib/types";
 import { countdown, formatDateTime, formatMoney, formatPayout } from "@/lib/format";
 import { PriceChart, type Candle } from "@/components/terminal/price-chart";
+import { CountUp } from "@/components/ui/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -261,16 +262,15 @@ export function Terminal() {
           <Badge variant="green" className="hidden sm:inline-flex">Simulation</Badge>
           <div className="ml-auto flex items-center gap-2">
             <div className="rounded-xl border border-line bg-bg2/60 px-3 py-1.5 text-right">
-              <p className="text-[10px] uppercase tracking-wide text-muted">Demo balance</p>
-              <p className="tabular text-sm font-semibold text-ink">{formatMoney(demoWallet?.balance ?? 0)}</p>
-            </div>
-            <Link href="/en/deposits">
-              <Button size="sm">Deposit</Button>
-            </Link>
-            <Link href={`/${locale}/account`}>
-              <Button variant="secondary" size="sm">Account</Button>
-            </Link>
-            <Button
+                          <p className="text-[10px] uppercase tracking-wide text-muted">Demo balance</p>
+                          <p className="tabular text-sm font-semibold text-ink">
+                            <CountUp value={Number(demoWallet?.balance ?? 0)} format={(n) => formatMoney(n)} />
+                          </p>
+                        </div>
+                        <Link href="/en/account">
+                          <Button size="sm" variant="secondary">Demo account</Button>
+                        </Link>
+                        <Button
               variant="ghost"
               size="sm"
               onClick={() => void authApi.logout().then(() => router.push(`/${locale}`))}
@@ -558,11 +558,11 @@ export function Terminal() {
                 <CardTitle className="text-sm">Account status</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-[11px] text-muted">
-                <div className="flex items-center justify-between"><span>Live account</span><span className="text-gold">Disabled</span></div>
-                <div className="flex items-center justify-between"><span>Demo balance</span><span className="tabular text-ink">{formatMoney(demoWallet?.balance ?? 0)}</span></div>
-                <div className="flex items-center justify-between"><span>Live balance</span><span className="tabular text-ink">{formatMoney(liveWallet?.balance ?? 0)}</span></div>
-                <Link href="/en/deposits" className="block pt-1 font-medium text-accent hover:underline">See deposit & withdrawal options</Link>
-              </CardContent>
+                              <div className="flex items-center justify-between"><span>Demo account</span><span className="text-up">Active</span></div>
+                              <div className="flex items-center justify-between"><span>Demo balance</span><span className="tabular text-ink"><CountUp value={Number(demoWallet?.balance ?? 0)} format={(n) => formatMoney(n)} /></span></div>
+                              <div className="flex items-center justify-between"><span>Live account</span><span className="text-gold">Disabled</span></div>
+                              <Link href="/en/account" className="block pt-1 font-medium text-accent hover:underline">Open demo account</Link>
+                            </CardContent>
             </Card>
           </aside>
         </div>
@@ -678,8 +678,8 @@ export function Terminal() {
 
       {result && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-bg/80 p-4 backdrop-blur-sm" role="dialog" aria-label="Trade result">
-          <div className={`w-full max-w-sm rounded-2xl border p-6 text-center ${result.outcome === "WIN" ? "border-up/30 bg-up/5" : result.outcome === "LOSS" ? "border-down/30 bg-down/5" : "border-gold/30 bg-gold/5"}`}>
-            <span className={`mx-auto grid h-12 w-12 place-items-center rounded-full ${result.outcome === "WIN" ? "bg-up/15 text-up" : result.outcome === "LOSS" ? "bg-down/15 text-down" : "bg-gold/15 text-gold"}`}>
+          <div className={`animate-pop w-full max-w-sm rounded-2xl border p-6 text-center ${result.outcome === "WIN" ? "border-up/30 bg-up/5" : result.outcome === "LOSS" ? "border-down/30 bg-down/5" : "border-gold/30 bg-gold/5"}`}>
+                      <span className={`mx-auto grid h-12 w-12 place-items-center rounded-full ${result.outcome === "WIN" ? "bg-up/15 text-up" : result.outcome === "LOSS" ? "bg-down/15 text-down" : "bg-gold/15 text-gold"}`}>
               {result.outcome === "WIN" ? <Zap className="h-6 w-6" /> : result.outcome === "LOSS" ? <ArrowDown className="h-6 w-6" /> : <RotateCcw className="h-6 w-6" />}
             </span>
             <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-muted">Trade settled</p>

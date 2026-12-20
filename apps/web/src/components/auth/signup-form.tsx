@@ -113,14 +113,22 @@ export function SignupForm() {
   return (
     <form onSubmit={submit} className="space-y-4">
       {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-down/25 bg-down/5 p-3 text-xs text-down">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          {error}
-        </div>
-      )}
+              <div className="flex items-start gap-2 rounded-xl border border-down/25 bg-down/5 p-3 text-xs text-down">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                {error}
+              </div>
+            )}
 
-      <div>
-        <Label htmlFor="name" required>Full name</Label>
+            <div className="rounded-xl border border-gold/30 bg-gold/10 p-3 text-xs leading-relaxed text-ink">
+              <span className="font-semibold">Under 18?</span> The trading terminal is 18+. Try the guest play-and-learn games on the{" "}
+              <a className="font-medium underline" href="/en/#play">
+                home page
+              </a>{" "}
+              instead — no account or real money needed.
+            </div>
+
+            <div>
+              <Label htmlFor="name" required>Full name</Label>
         <Input id="name" autoComplete="name" value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="Alex Morgan" required />
       </div>
 

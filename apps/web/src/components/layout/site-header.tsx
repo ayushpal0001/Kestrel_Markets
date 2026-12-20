@@ -122,10 +122,6 @@ export function SiteHeader({
               </div>
             )}
 
-            <Link href={hrefFor("deposits")} className="hidden sm:block">
-              <Button size="sm" variant="secondary">Deposit</Button>
-            </Link>
-
             <NotificationsMenu locale={locale} />
 
             <button

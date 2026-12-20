@@ -13,11 +13,13 @@ import {
   LineChart,
   ShieldCheck,
   Sparkles,
+  Star,
   Wallet,
   Zap,
 } from "lucide-react";
 import { MiniChart } from "@/components/landing/mini-chart";
 import { Ticker } from "@/components/landing/ticker";
+import { CountUp, Mascot, PredictionGame, Reveal } from "@/components/ui/motion";
 import { AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -200,6 +202,11 @@ export default function HomePage() {
                     {dict.hero.ctaSecondary}
                   </Button>
                 </Link>
+                <a href="#play">
+                  <Button size="lg" variant="ghost" className="w-full sm:w-auto">
+                    <Sparkles className="h-4 w-4 text-gold" /> Play a practice round
+                  </Button>
+                </a>
               </div>
 
               <p className="mt-3 text-xs text-muted">{dict.hero.note}</p>
@@ -275,6 +282,67 @@ export default function HomePage() {
 
       <Ticker />
 
+      <section className="border-y border-line bg-panel/40">
+        <div className="mx-auto max-w-[1400px] px-4 py-10 sm:px-6">
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+            {[
+              { value: 46, label: "simulated markets" },
+              { value: 78, label: "example payout shown upfront", suffix: "%" },
+              { value: 30, label: "example expiry, in seconds", suffix: "s" },
+              { value: 10000, label: "demo funds", prefix: "$" },
+            ].map((stat, index) => (
+              <Reveal key={stat.label} delay={index * 80}>
+                <div className="rounded-2xl border border-line bg-panel/60 px-4 py-4 transition-colors hover:border-accent/30">
+                  <p className="tabular text-2xl font-semibold text-ink sm:text-3xl">
+                    <CountUp value={stat.value} prefix={stat.prefix} />
+                    {stat.suffix}
+                  </p>
+                  <p className="mt-1 text-[11px] leading-snug text-muted">{stat.label}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <Section id="play" className="relative overflow-hidden">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+            <Reveal>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">Play & learn</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+                Guess the next move. Learn from every round.
+              </h2>
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-muted">
+                A practice quiz with no money and no real price. Pick Up or Down, get instant feedback, and build the
+                habit of checking the payout, stake and expiry before you decide.
+              </p>
+              <div className="mt-6 flex items-center gap-5">
+                <Mascot className="h-32 w-32 shrink-0" />
+                <div className="grid flex-1 grid-cols-3 gap-2">
+                  {[
+                    { icon: Star, label: "Practice stars" },
+                    { icon: Zap, label: "Streaks" },
+                    { icon: ShieldCheck, label: "No real funds" },
+                  ].map(({ icon: Icon, label }) => (
+                    <div key={label} className="rounded-xl border border-line bg-panel/70 px-2 py-3 text-center">
+                      <Icon className="mx-auto h-4 w-4 text-accent" />
+                      <p className="mt-1 text-[10px] font-medium text-muted">{label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <p className="mt-4 text-[11px] leading-relaxed text-muted">
+                This is a learning game, not a trading signal. Real prices and settlements are handled by the server.
+              </p>
+            </Reveal>
+            <Reveal delay={120} className="w-full">
+              <PredictionGame />
+            </Reveal>
+          </div>
+        </div>
+      </Section>
+
       <Section id="how">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
           <SectionHeading
@@ -284,17 +352,19 @@ export default function HomePage() {
           />
 
           <div className="mt-12 grid gap-4 md:grid-cols-3">
-            {steps.map((step) => (
-              <div key={step.id} className="group relative rounded-2xl border border-line bg-panel p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-white/15">
-                <div className="flex items-center justify-between">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/15 text-accent">
-                    <step.icon className="h-5 w-5" />
-                  </span>
-                  <span className="tabular text-3xl font-semibold text-white/10">{step.id}</span>
+            {steps.map((step, index) => (
+              <Reveal key={step.id} delay={index * 80} className="h-full">
+                <div className="group relative h-full rounded-2xl border border-line bg-panel p-6 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-glow">
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/15 text-accent transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
+                      <step.icon className="h-5 w-5" />
+                    </span>
+                    <span className="tabular text-3xl font-semibold text-white/10">{step.id}</span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-semibold text-ink">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{step.body}</p>
                 </div>
-                <h3 className="mt-5 text-lg font-semibold text-ink">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{step.body}</p>
-              </div>
+              </Reveal>
             ))}
           </div>
 
@@ -314,18 +384,20 @@ export default function HomePage() {
             description="Most trading platforms bury the important numbers. Kestrel shows the payout, the risk and the settlement rule before you act."
           />
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature) => (
-              <Card key={feature.title}>
-                <CardHeader>
-                  <span className="mb-1 grid h-10 w-10 place-items-center rounded-xl bg-white/5 text-accent">
-                    <feature.icon className="h-5 w-5" />
-                  </span>
-                  <CardTitle>{feature.title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <CardDescription>{feature.body}</CardDescription>
-                </CardContent>
-              </Card>
+            {features.map((feature, index) => (
+              <Reveal key={feature.title} delay={index * 70} className="h-full">
+                <Card className="group h-full transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-glow">
+                  <CardHeader>
+                    <span className="mb-1 grid h-10 w-10 place-items-center rounded-xl bg-white/5 text-accent transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
+                      <feature.icon className="h-5 w-5" />
+                    </span>
+                    <CardTitle>{feature.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <CardDescription>{feature.body}</CardDescription>
+                  </CardContent>
+                </Card>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -346,17 +418,19 @@ export default function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map((category) => (
-              <div key={category.name} className={`relative overflow-hidden rounded-2xl border border-line bg-panel p-6`}>
-                <div className={`absolute inset-x-0 top-0 h-24 bg-gradient-to-b ${category.accent}`} />
-                <div className="relative">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-base font-semibold text-ink">{category.name}</h3>
-                    <span className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[11px] text-muted">{category.count}</span>
+            {categories.map((category, index) => (
+              <Reveal key={category.name} delay={index * 60} className="h-full">
+                <div className="group relative h-full overflow-hidden rounded-2xl border border-line bg-panel p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-glow">
+                  <div className={`absolute inset-x-0 top-0 h-24 bg-gradient-to-b ${category.accent} transition-opacity duration-300 group-hover:opacity-100`} />
+                  <div className="relative">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-base font-semibold text-ink">{category.name}</h3>
+                      <span className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[11px] text-muted">{category.count}</span>
+                    </div>
+                    <p className="mt-2 text-sm leading-relaxed text-muted">{category.description}</p>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{category.description}</p>
                 </div>
-              </div>
+              </Reveal>
             ))}
             <Link href="/en/assets" className="flex flex-col justify-between rounded-2xl border border-dashed border-line bg-panel2/40 p-6 transition-colors hover:border-accent/50">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent/10 text-accent">
@@ -378,11 +452,11 @@ export default function HomePage() {
           />
 
           <div className="mt-10 grid gap-4 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <Card
-                key={plan.name}
-                className={plan.highlighted ? "border-accent/40 shadow-glow" : ""}
-              >
+            {plans.map((plan, index) => (
+              <Reveal key={plan.name} delay={index * 80} className="h-full">
+                <Card
+                  className={`group h-full transition-all duration-300 hover:-translate-y-1 hover:shadow-glow ${plan.highlighted ? "border-accent/40 shadow-glow" : ""}`}
+                >
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle>{plan.name}</CardTitle>
@@ -407,7 +481,8 @@ export default function HomePage() {
                     </Button>
                   </Link>
                 </CardContent>
-              </Card>
+                </Card>
+              </Reveal>
             ))}
           </div>
 
