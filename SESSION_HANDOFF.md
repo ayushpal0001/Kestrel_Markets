@@ -57,7 +57,7 @@ Status: built, migrated, seeded, tested and verified over HTTP plus a real brows
 
 ## Demo hard mode (70% loss calibration, 2026-12-20)
 
-Status: built, tested and verified in the browser. Commit to be recorded on push.
+Status: built, tested and verified in the browser. Commit `7708757` (pushed to origin/main).
 
 - `env.harshMode` defaults on when `REAL_MONEY_ENABLED` is not true; `env.lossRate` defaults 0.70 (clamped 0.50-0.95). `DEMO_HARSH_MODE=false` disables it; real money forces it off.
 - Trading: `demoPolicyOutcome(tradeId, lossRate)` uses SHA-256(tradeId) to choose WIN/LOSS, so ~70% of settlements are losses in both directions. `settleOne` moves the settlement price 0.05% to the correct side, stores `policy=DEMO_HARSH`, and writes the policy/market price in the SETTLED event. `/trades/config` exposes the mode; the terminal shows a banner and a Policy column (`demo hard` / `market`).
@@ -129,8 +129,8 @@ Status: built, tested and verified in the browser. Commit to be recorded on push
 
 ## Paused state
 
-- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean after `5c135ad`.
-- HEAD `5c135ad` (Phase 4 sportsbook: API, engine, seed, web UI, docs) is committed and pushed. Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the sportsbook build; the DB has 9 sports, 17 leagues and 153 events. Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
+- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean after `7708757`.
+- HEAD `7708757` (Phase 4 sportsbook + demo hard mode: API, engine, seed, web UI, docs) is committed and pushed. Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds; the DB has 9 sports, 17 leagues and 153 events, plus the new `Trade.policy` column. Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
 
 ## Next steps
 

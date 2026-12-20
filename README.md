@@ -2,7 +2,7 @@
 
 A simulation-first platform combining prediction markets (UP/DOWN and outcome shares), a sportsbook and a casino in one account and one wallet. Everything runs in simulation by default with a 10,000 Play USD demo wallet, and real money stays disabled behind `REAL_MONEY_ENABLED`.
 
-> Status: Phase 0 (plan), Phase 1 (foundation) and Phase 2 (prediction markets) are implemented and verified. Phase 3 (provably-fair casino: Dice, Limbo, Mines, Plinko, Crash) is built, tested and verified over HTTP and in a real browser. Phase 4 (simulated sportsbook: 153 fixtures, moneyline/handicap/total markets, bet slip, cash-out, settlement) is built, tested and verified over HTTP and in a real browser. VIP, admin and hardening remain. Real money stays disabled behind `REAL_MONEY_ENABLED`.
+> Status: Phase 0 (plan), Phase 1 (foundation) and Phase 2 (prediction markets) are implemented and verified. Phase 3 (provably-fair casino: Dice, Limbo, Mines, Plinko, Crash) is built, tested and verified over HTTP and in a real browser. Phase 4 (simulated sportsbook: 153 fixtures, moneyline/handicap/total markets, bet slip, cash-out, settlement) is built, tested and verified over HTTP and in a real browser. Demo hard mode (70% loss calibration for trading and casino) is built and verified. VIP, admin and hardening remain. Real money stays disabled behind `REAL_MONEY_ENABLED`.
 
 ## What works now
 
