@@ -35,11 +35,15 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - `POST /providers/:provider/launch`, `POST /providers/:provider/round` (adapter seam)
 - `GET /casino/live-bets`, `GET /casino/stats/:userId`
 
-## Sportsbook (Phase 4/5)
-- `GET /sports`, `GET /sports/:slugs`, `GET /events`, `GET /events/:id`, `GET /events/:id/live`
-- `GET /odds`, `POST /bets`, `DELETE /bets/:id`, `POST /bets/:id/cashout`
-- `GET /bets`, `GET /bets/:id`, `POST /bets/:id/settle` (admin/manual)
-- `GET /settlements`, `POST /settlements/:id/replay` (idempotent)
+## Sportsbook (Phase 4)
+- `GET /sports?sport=&status=&query=&limit=` -> `{ events, sports }`; status accepts `upcoming`, `live`, `finished` or `all`
+- `GET /sports/events/:id`
+- `POST /sports/bets` with `{ stake, selectionIds, idempotencyKey, note? }`; returns the settled/open bet with selection snapshots
+- `GET /sports/bets?status=open|settled|cashed|all` (default `open`)
+- `GET /sports/bets/:id`
+- `POST /sports/bets/:id/cashout`
+- Admin: `POST /admin/sports/events/:id/finish` with `{ homeScore, awayScore, note? }`, `POST /admin/sports/events/:id/abandon` with `{ reason }`
+- Settlement is automatic: the 10 s sweeper advances in-play events and settles bets whose events have finished; a bet spanning multiple events settles when the last event finishes.
 
 ## Wallet, rewards, social, affiliates
 - `GET /wallet`, `POST /wallet/swap`, `POST /wallet/tips`, `GET /wallet/statement`, `GET /wallet/export.csv`

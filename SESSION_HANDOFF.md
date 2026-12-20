@@ -43,6 +43,18 @@ Status: done, built, tested and verified over HTTP. Commit to be recorded on pus
 - Commit `1293a15` (pushed to origin/main).
 - Known gap: legacy `LedgerEntry` rows are not deleted after backfill (kept as an audit table; reads no longer use them). `closeOpenOrders` now runs inside the caller's transaction; the expiry sweeper also wraps its work in a transaction.
 
+## Phase 4 simulated sportsbook (2026-12-20)
+
+Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Commit to be recorded on push.
+
+- Schema: `Sport`, `League`, `SportsEvent` (scorePlan JSON, status, scores, duration), `SportsMarket` (kind/line/status), `SportsSelection` (odds/previousOdds/result), `SportsBet` (stake/totalOdds/potentialPayout/status/result/payout/effectiveOdds/cashOut), `SportsBetSelection`. Migration `20261220072151_add_sportsbook`.
+- Engine: `apps/api/src/sports/sports.engine.ts` — `settleBet` (accumulator push repricing, any loss loses, any void voids), `cashOutQuote` (current combined odds, 8% book margin), `resolveEventSelections` (2-way/3-way moneyline, handicap, totals, abandoned void). 12 vitest tests.
+- API: `GET /sports`, `GET /sports/events/:id`, `POST /sports/bets`, `GET /sports/bets?status=open|settled|cashed|all`, `GET /sports/bets/:id`, `POST /sports/bets/:id/cashout`; admin `POST /admin/sports/events/:id/finish|abandon`. A 10 s sweeper advances in-play events from `scorePlan`, drifts odds, finishes by duration and settles due bets. Multi-event bets settle when the last event finishes.
+- Seed: `apps/api/prisma/sports-seed.ts` (9 sports, 17 leagues, 153 events; pre-priced markets; finished events carry resolved selections/markets; live events carry score plans). `prisma:seed:sports` and `prisma:seed` on a fresh DB run it; `--reset` rebuilds.
+- Web: `/en/sports` is a working sportsbook (sport/status filters, search, live event cards with scores and odds, bet slip with accumulators/presets, open bets with cash-out, history with results). Verified in a real browser: placed a $10 bet, saw it in My bets, cashed out for $22.14, and read won/lost/pushed/cashed-out bets in History.
+- Verified: API 32/32 vitest (12 new engine tests), API build, web build, HTTP E2E (placement/idempotency, cash-out $17.27, admin settlement single win $28.60, accumulator with push -> $53.70 on the 1.79 leg, loss -> $0), ledger `balanceAfter` equals the wallet.
+- Known gaps: no live bet feed/admin UI/partial cash-out/correlation rules, 153 fixtures, decimal odds only, results simulated or admin-entered.
+
 ## Current state (Phase 0 + Phase 1)
 
 - Working dir: `C:/Users/user/kestrel` — pnpm workspace with `apps/web` (Next.js 15 App Router + TS + Tailwind), `apps/api` (NestJS 11 + Prisma + PostgreSQL), and `packages/ledger`, `packages/shared`, `packages/ui`. Turborepo orchestrates `pnpm build`.
@@ -112,10 +124,10 @@ Status: done, built, tested and verified over HTTP. Commit to be recorded on pus
 
 ## Next steps
 
-1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; then continue Phase 2.
+1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; real money stays off.
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
 3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), and auto-bet is shipped. Remaining Phase 3 polish: live Crash multiplier stream, live bets feed, a slots/live-table provider seam.
-4. Phase 4: sportsbook simulated feeds, bet slip, settlement/cash-out, trader tools.
+4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
 5. Phase 5: VIP/rakeback/promotions/chat/affiliates/slots mock provider.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
 7. Then deploy with `REAL_MONEY_ENABLED=false`; ask before connecting any payment platform.

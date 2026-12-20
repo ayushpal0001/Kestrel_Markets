@@ -8,10 +8,13 @@ import type {
   OrderSide,
   OrderType,
   Session,
-  Trade,
-  User,
-  WalletLedgerEntry,
-} from "./types";
+    SportSummary,
+    SportsBet,
+    SportsEvent,
+    Trade,
+    User,
+    WalletLedgerEntry,
+  } from "./types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -176,5 +179,24 @@ export const marketsApi = {
   orders: (status: "open" | "all" = "open") =>
     apiFetch<MarketOrder[]>(`/orders${status === "all" ? "?status=all" : ""}`),
   positions: (marketId?: string) =>
-    apiFetch<MarketPosition[]>(`/positions${marketId ? `?marketId=${marketId}` : ""}`),
-};
+      apiFetch<MarketPosition[]>(`/positions${marketId ? `?marketId=${marketId}` : ""}`),
+  };
+
+  export const sportsApi = {
+    list: (params: { sport?: string; status?: string; query?: string; limit?: number } = {}) =>
+      apiFetch<{ events: SportsEvent[]; sports: SportSummary[] }>(
+        `/sports${query({
+          sport: params.sport,
+          status: params.status,
+          query: params.query,
+          limit: params.limit ?? 60,
+        })}`,
+      ),
+    get: (eventId: string) => apiFetch<SportsEvent>(`/sports/events/${encodeURIComponent(eventId)}`),
+    bets: (status: "open" | "settled" | "cashed" | "all" = "open") =>
+      apiFetch<SportsBet[]>(`/sports/bets?status=${status}`),
+    place: (body: { stake: number; selectionIds: string[]; idempotencyKey: string; note?: string }) =>
+      apiFetch<SportsBet>("/sports/bets", { method: "POST", body: JSON.stringify(body) }),
+    cashout: (betId: string) =>
+      apiFetch<SportsBet>(`/sports/bets/${betId}/cashout`, { method: "POST" }),
+  };

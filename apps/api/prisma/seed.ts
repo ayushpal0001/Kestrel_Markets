@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import argon2 from "argon2";
+import { seedSports } from "./sports-seed";
 
 const prisma = new PrismaClient();
 
@@ -422,6 +423,8 @@ async function main() {
       { key: "referrals", enabled: true, description: "Referral program is enabled in demo mode." },
     ],
   });
+
+  await seedSports(prisma);
 
   console.log(`Seed complete: ${assets.length} assets, ${users.length} demo users, 3 admins, content and tournaments.`);
 }

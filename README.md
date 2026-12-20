@@ -2,7 +2,7 @@
 
 A simulation-first platform combining prediction markets (UP/DOWN and outcome shares), a sportsbook and a casino in one account and one wallet. Everything runs in simulation by default with a 10,000 Play USD demo wallet, and real money stays disabled behind `REAL_MONEY_ENABLED`.
 
-> Status: Phase 0 (plan), Phase 1 (foundation) and Phase 2 (prediction markets) are implemented and verified. Phase 3 (provably-fair casino: Dice, Limbo, Mines, Plinko, Crash) is built, tested and verified over HTTP and in a real browser. Sportsbook, VIP, admin and hardening remain. Real money stays disabled behind `REAL_MONEY_ENABLED`.
+> Status: Phase 0 (plan), Phase 1 (foundation) and Phase 2 (prediction markets) are implemented and verified. Phase 3 (provably-fair casino: Dice, Limbo, Mines, Plinko, Crash) is built, tested and verified over HTTP and in a real browser. Phase 4 (simulated sportsbook: 153 fixtures, moneyline/handicap/total markets, bet slip, cash-out, settlement) is built, tested and verified over HTTP and in a real browser. VIP, admin and hardening remain. Real money stays disabled behind `REAL_MONEY_ENABLED`.
 
 ## What works now
 
@@ -37,6 +37,12 @@ A simulation-first platform combining prediction markets (UP/DOWN and outcome sh
 ### Phase 3 provably-fair casino (built, 2026-12-19)
 
 `apps/api/src/casino/fair.ts` is a server-authoritative engine: a per-player seed pair commits a SHA-256 server-seed hash, each round derives `HMAC-SHA256(serverSeed, clientSeed + ":" + nonce)`, and the settled round reveals the seed so any client can recompute it. Games: Dice (99% RTP), Limbo (99%), Mines (98%, combinatorial payouts), Plinko (97.34%, 8-row board) and Crash (99%, bust probability `1 - 0.99/m`). Bets move the demo wallet through `CASINO_STAKE`/`CASINO_WIN` ledger rows in one transaction, with idempotency, bet bounds and insufficient-funds rejection. 13 engine tests cover determinism, the HMAC message format, payout formulas, mine combinatorics, Plinko buckets, Crash bust probability and RTP bounds. The web app adds a shared bet panel (amount, half/max/quick amounts, win chance and payout quote), five game views, a provably-fair panel that rehashes the revealed seed and recomputes win/multiplier/payout in the browser, and recent rounds. Verified over HTTP (balance moves, idempotent repeats do not double-debit, every stored round recomputes from its revealed seed) and in a real browser on all five games, including a client-seed reset to nonce zero.
+
+### Phase 4 simulated sportsbook (built, 2026-12-20)
+
+`Sport`/`League`/`SportsEvent`/`SportsMarket`/`SportsSelection`/`SportsBet`/`SportsBetSelection` schema, a deterministic fixture feed of 153 events across nine sports (football, basketball, tennis, cricket, baseball, ice hockey, MMA, esports, American football) with pre-match and in-play moneyline, handicap and total markets, and a 10 s sweeper that advances scores/odds and settles bets whose events have finished. `apps/api/src/sports/sports.engine.ts` holds the pure settlement math: accumulators reprice after pushes, any loss loses the ticket, any void voids it, and cash-out uses the current combined odds with an 8% book margin. Bets debit the demo wallet through a double-entry journal (`SPORTS_BET`); wins post `SPORTS_WIN`, pushes/voids post `SPORTS_REFUND`, and cash-outs post `SPORTS_CASHOUT`. Admin can finish or abandon an event; the sweeper finishes events by duration.
+
+The web page at `/en/sports` is a working sportsbook: sport/status filters and search, live event cards with scores and selectable odds, a bet slip with accumulators and stake presets, open bets with cash-out, and history with results. Verified over HTTP: placement and idempotency, cash-out ($10 at 1.79 -> $17.27), admin-finish settlement (single win $28.60; a two-leg accumulator with a push repriced to $53.70 on its winning 1.79 leg; a loss paid $0), ledger `balanceAfter` matching the wallet, and a browser flow that placed a $10 bet, saw it in My bets, cashed out for $22.14 and read it in History. Seeded with `prisma:seed:sports` (also called by `prisma:seed` on a fresh database); `--reset` rebuilds fixtures.
 
 ## Folder structure
 
@@ -155,9 +161,10 @@ Verified example: three demo trades settled (two $5 wins, one $10 win) with payo
 
 - Redis/BullMQ and Socket.IO are not wired yet; settlement uses an in-process sweeper, and the terminal polls. This is fine for single-instance demo deployment, not multi-instance scale.
 - Admin back office, KYC upload/review, sandbox cashier/deposit/withdrawal endpoints, tournaments/referral/leaderboard APIs, support tickets and CMS are not implemented yet (some informational pages exist).
-- No end-to-end suite yet; the ledger package has 8 passing unit tests, and API refill/ledger behaviour was verified over HTTP. Playwright and load tests are next.
+- No committed E2E suite yet; the ledger package has 8 passing unit tests, and API/sports behaviour was verified over HTTP and in a real browser. Playwright and load tests are next.
 - Casino: Crash resolves instantly (there is no ticking multiplier stream yet), Plinko is fixed at an 8-row board, and auto-bet, the live bets feed, slots and live tables are not built. The lobby only advertises the five shipped games.
-- Casino rows are written to `LedgerEntry`, so the double-entry journal view at `/users/me/wallet-ledger` does not list them (the same is true for market orders); the casino UI uses `GET /casino/history`. Wiring casino trades into journal postings is a follow-up.
+- Casino and market bets are posted as double-entry journals and appear in `/users/me/wallet-ledger`; the casino UI also exposes `GET /casino/history` for round-level detail.
+- Sportsbook: 153 fixtures, no live bet feed, no admin back-office UI, no partial cash-out, no accumulator correlation rules, and results are simulated by the sweeper or entered by an admin; the web UI shows decimal odds only.
 - Rate limiting, WAF, encrypted PII at rest and a full OWASP review are still to be completed.
 - The website is English-first; Arabic routes exist as RTL scaffolding, not full translations.
 

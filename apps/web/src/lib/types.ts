@@ -295,3 +295,91 @@ export interface ProvablyFair {
   serverSeedRevealedWithRound: boolean;
   previousRound: ProvablyFairRound | null;
 }
+
+export interface SportSummary {
+  id: string;
+  code: string;
+  name: string;
+  leagueCount: number;
+}
+
+export interface SportsSelection {
+  id: string;
+  name: string;
+  detail: string | null;
+  odds: number;
+  previousOdds: number | null;
+  result: "WON" | "LOST" | "PUSH" | "VOID" | null;
+}
+
+export interface SportsMarket {
+  id: string;
+  kind: "MONEYLINE" | "HANDICAP" | "TOTAL";
+  title: string;
+  line: number | null;
+  status: "OPEN" | "CLOSED" | "RESOLVED" | "CANCELLED";
+  selections: SportsSelection[];
+}
+
+export interface SportsEvent {
+  id: string;
+  status: "SCHEDULED" | "IN_PROGRESS" | "FINISHED" | "ABANDONED" | "CANCELLED";
+  startTime: string;
+  durationMinutes: number;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore: number;
+  awayScore: number;
+  finishedAt: string | null;
+  resultNote: string | null;
+  league: {
+    id: string;
+    code: string;
+    name: string;
+    sport: { id: string; code: string; name: string };
+  };
+  markets: SportsMarket[];
+}
+
+export interface SportsBetSelection {
+  id: string;
+  selectionId: string;
+  name: string;
+  detail: string | null;
+  odds: number;
+  result: "WON" | "LOST" | "PUSH" | "VOID" | null;
+  marketId: string;
+  marketKind: string;
+  marketTitle: string;
+  marketLine: number | null;
+  eventId: string;
+  eventName: string;
+  homeTeam: string;
+  awayTeam: string;
+  startTime: string;
+  eventStatus: string;
+  homeScore: number;
+  awayScore: number;
+  league: {
+    id: string;
+    code: string;
+    name: string;
+    sport: { id: string; code: string; name: string };
+  };
+}
+
+export interface SportsBet {
+  id: string;
+  stake: number;
+  totalOdds: number;
+  potentialPayout: number;
+  status: "OPEN" | "SETTLED" | "CASHED_OUT" | "VOID";
+  result: "PENDING" | "WON" | "LOST" | "PUSH" | "VOID";
+  payout: number;
+  effectiveOdds: number | null;
+  cashOutAmount: number | null;
+  cashOutAt: string | null;
+  placedAt: string;
+  settledAt: string | null;
+  selections: SportsBetSelection[];
+}
