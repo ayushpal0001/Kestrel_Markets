@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Prisma, $Enums } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService } from "../ledger/ledger.service";
 import { matchIncoming, type OrderBook, type RestingOrder } from "./matching.engine";
 
 const MIN_ORDER_CENTS = 100; // $1.00
@@ -25,7 +26,7 @@ export class MarketsService implements OnModuleInit {
   private sweeper?: NodeJS.Timeout;
   private readonly locks = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService) {}
 
   onModuleInit(): void {
     this.sweeper = setInterval(() => void this.closeExpiredMarkets().catch(() => undefined), SWEEPER_MS);
@@ -305,18 +306,15 @@ export class MarketsService implements OnModuleInit {
                 where: { id: wallet.id },
                 data: { balance: dollars(newBalance) },
               });
-              await tx.ledgerEntry.create({
-                data: {
-                  userId,
-                  accountType: "DEMO",
-                  type: "MARKET_ORDER",
-                  amount: dollars(fill.amountCents),
-                  balanceAfter: dollars(newBalance),
-                  currency: wallet.currency,
-                  refType: "ORDER_FILL",
-                  refId: taker.id,
-                  idempotencyKey: `${taker.id}:fill:${fill.makerOrderId}`,
-                },
+              await this.ledger.postJournal(tx, {
+                userId,
+                currency: wallet.currency,
+                type: "MARKET_ORDER",
+                memo: `Market sale fill ${fill.makerOrderId}`,
+                amountMicros: BigInt(fill.amountCents) * 10_000n,
+                refType: "ORDER_FILL",
+                refId: taker.id,
+                idempotencyKey: `${taker.id}:fill:${fill.makerOrderId}`,
               });
               balanceCents = newBalance;
             }
@@ -325,18 +323,15 @@ export class MarketsService implements OnModuleInit {
           if (side === "BUY") {
             const newBalance = balanceCents - amountCents;
             await tx.wallet.update({ where: { id: wallet.id }, data: { balance: dollars(newBalance) } });
-            await tx.ledgerEntry.create({
-              data: {
-                userId,
-                accountType: "DEMO",
-                type: "MARKET_ORDER",
-                amount: dollars(-amountCents),
-                balanceAfter: dollars(newBalance),
-                currency: wallet.currency,
-                refType: "ORDER",
-                refId: taker.id,
-                idempotencyKey: `${taker.id}:hold`,
-              },
+            await this.ledger.postJournal(tx, {
+              userId,
+              currency: wallet.currency,
+              type: "MARKET_ORDER",
+              memo: `Market buy hold ${taker.id}`,
+              amountMicros: -BigInt(amountCents) * 10_000n,
+              refType: "ORDER",
+              refId: taker.id,
+              idempotencyKey: `${taker.id}:hold`,
             });
             balanceCents = newBalance;
           }
@@ -346,18 +341,15 @@ export class MarketsService implements OnModuleInit {
             const refund = amountCents - filledAmountCents;
             const newBalance = balanceCents + refund;
             await tx.wallet.update({ where: { id: wallet.id }, data: { balance: dollars(newBalance) } });
-            await tx.ledgerEntry.create({
-              data: {
-                userId,
-                accountType: "DEMO",
-                type: "MARKET_REFUND",
-                amount: dollars(refund),
-                balanceAfter: dollars(newBalance),
-                currency: wallet.currency,
-                refType: "ORDER",
-                refId: taker.id,
-                idempotencyKey: `${taker.id}:refund`,
-              },
+            await this.ledger.postJournal(tx, {
+              userId,
+              currency: wallet.currency,
+              type: "MARKET_REFUND",
+              memo: `Market buy refund ${taker.id}`,
+              amountMicros: BigInt(refund) * 10_000n,
+              refType: "ORDER",
+              refId: taker.id,
+              idempotencyKey: `${taker.id}:refund`,
             });
             balanceCents = newBalance;
           }
@@ -405,18 +397,15 @@ export class MarketsService implements OnModuleInit {
         const balanceCents = centsOf(locked[0].balance);
         const newBalance = balanceCents + remainingCents;
         await tx.wallet.update({ where: { id: wallet.id }, data: { balance: dollars(newBalance) } });
-        await tx.ledgerEntry.create({
-          data: {
-            userId,
-            accountType: "DEMO",
-            type: "MARKET_REFUND",
-            amount: dollars(remainingCents),
-            balanceAfter: dollars(newBalance),
-            currency: wallet.currency,
-            refType: "ORDER",
-            refId: order.id,
-            idempotencyKey: `${order.id}:cancel-refund`,
-          },
+        await this.ledger.postJournal(tx, {
+          userId,
+          currency: wallet.currency,
+          type: "MARKET_REFUND",
+          memo: `Order cancel refund ${order.id}`,
+          amountMicros: BigInt(remainingCents) * 10_000n,
+          refType: "ORDER",
+          refId: order.id,
+          idempotencyKey: `${order.id}:cancel-refund`,
         });
       }
 
@@ -666,10 +655,12 @@ export class MarketsService implements OnModuleInit {
     for (const market of expired) {
       try {
         await this.withMarketLock(market.id, async () => {
-          const current = await this.prisma.market.findUnique({ where: { id: market.id } });
-          if (!current || current.status !== "OPEN") return;
-          await this.prisma.market.update({ where: { id: market.id }, data: { status: "CLOSED" } });
-          await this.closeOpenOrders(market.id);
+          await this.prisma.$transaction(async (tx) => {
+            const current = await tx.market.findUnique({ where: { id: market.id } });
+            if (!current || current.status !== "OPEN") return;
+            await tx.market.update({ where: { id: market.id }, data: { status: "CLOSED" } });
+            await this.closeOpenOrders(market.id, tx);
+          });
         });
       } catch (error) {
         this.logger.error(`Failed to close market ${market.id}`, error instanceof Error ? error.stack : undefined);
@@ -677,40 +668,37 @@ export class MarketsService implements OnModuleInit {
     }
   }
 
-  private async closeOpenOrders(marketId: string): Promise<void> {
-    const orders = await this.prisma.order.findMany({
+  private async closeOpenOrders(marketId: string, tx: Prisma.TransactionClient): Promise<void> {
+    const orders = await tx.order.findMany({
       where: { marketId, status: { in: ["OPEN", "PARTIALLY_FILLED"] } },
       include: { outcome: true },
     });
     for (const order of orders) {
       const remainingCents = centsOf(order.amount) - centsOf(order.filledAmount);
       if (remainingCents <= 0) {
-        await this.prisma.order.update({ where: { id: order.id }, data: { status: "FILLED" } });
+        await tx.order.update({ where: { id: order.id }, data: { status: "FILLED" } });
         continue;
       }
       if (order.side === "BUY") {
-        const wallet = await this.prisma.wallet.findUnique({
+        const wallet = await tx.wallet.findUnique({
           where: { userId_accountType: { userId: order.userId, accountType: "DEMO" } },
         });
         if (wallet) {
           const balanceCents = centsOf(wallet.balance) + remainingCents;
-          await this.prisma.wallet.update({ where: { id: wallet.id }, data: { balance: dollars(balanceCents) } });
-          await this.prisma.ledgerEntry.create({
-            data: {
-              userId: order.userId,
-              accountType: "DEMO",
-              type: "MARKET_REFUND",
-              amount: dollars(remainingCents),
-              balanceAfter: dollars(balanceCents),
-              currency: wallet.currency,
-              refType: "ORDER",
-              refId: order.id,
-              idempotencyKey: `${order.id}:expiry-refund`,
-            },
+          await tx.wallet.update({ where: { id: wallet.id }, data: { balance: dollars(balanceCents) } });
+          await this.ledger.postJournal(tx, {
+            userId: order.userId,
+            currency: wallet.currency,
+            type: "MARKET_REFUND",
+            memo: `Expired order refund ${order.id}`,
+            amountMicros: BigInt(remainingCents) * 10_000n,
+            refType: "ORDER",
+            refId: order.id,
+            idempotencyKey: `${order.id}:expiry-refund`,
           });
         }
       }
-      await this.prisma.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+      await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
     }
   }
 
@@ -728,7 +716,7 @@ export class MarketsService implements OnModuleInit {
         const outcome = await tx.marketOutcome.findFirst({ where: { id: outcomeId, marketId } });
         if (!outcome) throw new BadRequestException("Outcome is not part of this market");
 
-        await this.closeOpenOrders(marketId);
+        await this.closeOpenOrders(marketId, tx);
 
         const fills = await tx.orderFill.findMany({
           where: { marketId },
@@ -757,18 +745,15 @@ export class MarketsService implements OnModuleInit {
           if (lockedWallet.length === 0) continue;
           const balanceCents = centsOf(lockedWallet[0].balance) + payoutCents;
           await tx.wallet.update({ where: { id: wallet.id }, data: { balance: dollars(balanceCents) } });
-          await tx.ledgerEntry.create({
-            data: {
-              userId: position.userId,
-              accountType: "DEMO",
-              type: "MARKET_REDEEM",
-              amount: dollars(payoutCents),
-              balanceAfter: dollars(balanceCents),
-              currency: wallet.currency,
-              refType: "MARKET",
-              refId: marketId,
-              idempotencyKey: `${marketId}:redeem:${position.userId}:${position.outcomeId}`,
-            },
+          await this.ledger.postJournal(tx, {
+            userId: position.userId,
+            currency: wallet.currency,
+            type: "MARKET_REDEEM",
+            memo: `Market redeem ${marketId}`,
+            amountMicros: BigInt(payoutCents) * 10_000n,
+            refType: "MARKET",
+            refId: marketId,
+            idempotencyKey: `${marketId}:redeem:${position.userId}:${position.outcomeId}`,
           });
         }
 
@@ -799,7 +784,7 @@ export class MarketsService implements OnModuleInit {
         if (market.status === "CANCELLED") throw new BadRequestException("Market is already cancelled");
         if (market.status === "RESOLVED") throw new BadRequestException("Resolved markets cannot be cancelled");
 
-        await this.closeOpenOrders(marketId);
+        await this.closeOpenOrders(marketId, tx);
 
         const fills = await tx.orderFill.findMany({
           where: { marketId },
@@ -819,18 +804,15 @@ export class MarketsService implements OnModuleInit {
           if (lockedWallet.length === 0) continue;
           const balanceCents = centsOf(lockedWallet[0].balance) + refundCents;
           await tx.wallet.update({ where: { id: wallet.id }, data: { balance: dollars(balanceCents) } });
-          await tx.ledgerEntry.create({
-            data: {
-              userId: position.userId,
-              accountType: "DEMO",
-              type: "MARKET_REFUND",
-              amount: dollars(refundCents),
-              balanceAfter: dollars(balanceCents),
-              currency: wallet.currency,
-              refType: "MARKET",
-              refId: marketId,
-              idempotencyKey: `${marketId}:refund:${position.userId}:${position.outcomeId}`,
-            },
+          await this.ledger.postJournal(tx, {
+            userId: position.userId,
+            currency: wallet.currency,
+            type: "MARKET_REFUND",
+            memo: `Market cancel refund ${marketId}`,
+            amountMicros: BigInt(refundCents) * 10_000n,
+            refType: "MARKET",
+            refId: marketId,
+            idempotencyKey: `${marketId}:refund:${position.userId}:${position.outcomeId}`,
           });
         }
 

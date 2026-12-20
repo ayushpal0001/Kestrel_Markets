@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { UserStatus, type AccountType } from "@prisma/client";
 import { env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService, microsFromDecimal } from "../ledger/ledger.service";
 import { MailService } from "../mail/mail.service";
 import { TokensService } from "./tokens.service";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./crypto";
@@ -37,6 +38,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly tokens: TokensService,
+    private readonly ledger: LedgerService,
   ) {}
 
   private async safeUser(userId: string) {
@@ -90,42 +92,43 @@ export class AuthService {
     const verificationToken = randomToken(32);
     const demoBalance = env.demoBalance;
 
-    const user = await this.prisma.user.create({
-      data: {
-        name: dto.name,
-        email: dto.email,
-        country: dto.country,
-        dateOfBirth: new Date(`${dto.dateOfBirth}T00:00:00Z`),
-        passwordHash,
-        marketingConsent: dto.marketingConsent,
-        termsAcceptedAt: new Date(),
-        wallets: {
-          create: [
-            { accountType: "DEMO", balance: demoBalance },
-            { accountType: "LIVE", balance: 0 },
-          ],
-        },
-        settings: { create: {} },
-        verificationTokens: {
-          create: {
-            tokenHash: sha256(verificationToken),
-            type: "EMAIL_VERIFY",
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name: dto.name,
+          email: dto.email,
+          country: dto.country,
+          dateOfBirth: new Date(`${dto.dateOfBirth}T00:00:00Z`),
+          passwordHash,
+          marketingConsent: dto.marketingConsent,
+          termsAcceptedAt: new Date(),
+          wallets: {
+            create: [
+              { accountType: "DEMO", balance: demoBalance },
+              { accountType: "LIVE", balance: 0 },
+            ],
+          },
+          settings: { create: {} },
+          verificationTokens: {
+            create: {
+              tokenHash: sha256(verificationToken),
+              type: "EMAIL_VERIFY",
+              expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            },
           },
         },
-        ledger: {
-          create: [
-            {
-              accountType: "DEMO",
-              type: "BONUS",
-              amount: demoBalance,
-              balanceAfter: demoBalance,
-              idempotencyKey: `signup-demo-${randomToken(8)}`,
-            },
-          ],
-        },
-      },
-      select: { id: true, role: true },
+        select: { id: true, role: true },
+      });
+      await this.ledger.postJournal(tx, {
+        userId: created.id,
+        currency: "USD",
+        type: "BONUS",
+        memo: "Signup demo balance",
+        amountMicros: microsFromDecimal(demoBalance.toString()),
+        refType: "SIGNUP",
+        idempotencyKey: `signup-demo-${randomToken(8)}`,
+      });
+      return created;
     });
 
     const mail = await this.mail.send({
@@ -438,32 +441,33 @@ export class AuthService {
     }
 
     const demoBalance = env.demoBalance;
-    const user = await this.prisma.user.create({
-      data: {
-        name: profile.name,
-        email: profile.email,
-        country: env.defaultCountry,
-        dateOfBirth: new Date("1990-01-01T00:00:00Z"),
-        passwordHash: null,
-        emailVerifiedAt: new Date(),
-        termsAcceptedAt: new Date(),
-        wallets: { create: [{ accountType: "DEMO", balance: demoBalance }, { accountType: "LIVE", balance: 0 }] },
-        settings: { create: {} },
-        verificationTokens: { create: { tokenHash: sha256(randomToken(32)), type: "EMAIL_VERIFY", expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) } },
-        ledger: {
-          create: [
-            {
-              accountType: "DEMO",
-              type: "BONUS",
-              amount: demoBalance,
-              balanceAfter: demoBalance,
-              idempotencyKey: `oauth-demo-${randomToken(8)}`,
-            },
-          ],
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name: profile.name,
+          email: profile.email,
+          country: env.defaultCountry,
+          dateOfBirth: new Date("1990-01-01T00:00:00Z"),
+          passwordHash: null,
+          emailVerifiedAt: new Date(),
+          termsAcceptedAt: new Date(),
+          wallets: { create: [{ accountType: "DEMO", balance: demoBalance }, { accountType: "LIVE", balance: 0 }] },
+          settings: { create: {} },
+          verificationTokens: { create: { tokenHash: sha256(randomToken(32)), type: "EMAIL_VERIFY", expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) } },
+          oauthAccounts: { create: { provider: "google", providerAccountId: profile.sub } },
         },
-        oauthAccounts: { create: { provider: "google", providerAccountId: profile.sub } },
-      },
-      select: { id: true, role: true },
+        select: { id: true, role: true },
+      });
+      await this.ledger.postJournal(tx, {
+        userId: created.id,
+        currency: "USD",
+        type: "BONUS",
+        memo: "OAuth signup demo balance",
+        amountMicros: microsFromDecimal(demoBalance.toString()),
+        refType: "SIGNUP",
+        idempotencyKey: `oauth-demo-${randomToken(8)}`,
+      });
+      return created;
     });
 
     const session = await this.issueSession(user, meta);

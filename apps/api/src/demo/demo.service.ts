@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService, microsFromDecimal } from "../ledger/ledger.service";
 import { env } from "../config/env";
 import { randomToken } from "../auth/crypto";
 
 @Injectable()
 export class DemoService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService) {}
 
   async balances(userId: string) {
     const wallets = await this.prisma.wallet.findMany({ where: { userId }, orderBy: { accountType: "asc" } });
@@ -26,16 +27,14 @@ export class DemoService {
 
     const balance = await this.prisma.$transaction(async (tx) => {
       await tx.wallet.update({ where: { id: demo.id }, data: { balance: env.demoBalance } });
-      await tx.ledgerEntry.create({
-        data: {
-          userId,
-          accountType: "DEMO",
-          type: "ADJUSTMENT",
-          amount: delta,
-          balanceAfter: env.demoBalance,
-          idempotencyKey: `demo-reset-${randomToken(8)}`,
-          refType: "DEMO_RESET",
-        },
+      await this.ledger.postJournal(tx, {
+        userId,
+        currency: demo.currency,
+        type: "ADJUSTMENT",
+        memo: "Demo balance reset",
+        amountMicros: microsFromDecimal(delta.toString()),
+        refType: "DEMO_RESET",
+        idempotencyKey: `demo-reset-${randomToken(8)}`,
       });
       return env.demoBalance;
     });

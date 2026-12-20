@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService } from "../ledger/ledger.service";
 import {
   GAMES,
   generateServerSeed,
@@ -24,7 +25,7 @@ interface SeedRow {
 
 @Injectable()
 export class CasinoService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService) {}
 
   private async ensureSeed(userId: string, clientSeed?: string): Promise<SeedRow> {
     const existing = await this.prisma.casinoSeed.findUnique({ where: { userId } });
@@ -176,33 +177,27 @@ export class CasinoService {
           },
         });
 
-        await tx.ledgerEntry.create({
-          data: {
-            userId,
-            accountType: "DEMO",
-            type: "CASINO_STAKE",
-            amount: new Prisma.Decimal(-betCents).div(100),
-            balanceAfter: new Prisma.Decimal(balanceCents).div(100),
-            currency: "USD",
-            refType: "CASINO_ROUND",
-            refId: round.id,
-            idempotencyKey: `${round.id}:stake`,
-          },
+        await this.ledger.postJournal(tx, {
+          userId,
+          currency: "USD",
+          type: "CASINO_STAKE",
+          memo: `Casino stake ${input.game}`,
+          amountMicros: -BigInt(betCents) * 10_000n,
+          refType: "CASINO_ROUND",
+          refId: round.id,
+          idempotencyKey: `${round.id}:stake`,
         });
 
         if (payoutCents > 0) {
-          await tx.ledgerEntry.create({
-            data: {
-              userId,
-              accountType: "DEMO",
-              type: "CASINO_WIN",
-              amount: new Prisma.Decimal(payoutCents).div(100),
-              balanceAfter: new Prisma.Decimal(newBalanceCents).div(100),
-              currency: "USD",
-              refType: "CASINO_ROUND",
-              refId: round.id,
-              idempotencyKey: `${round.id}:win`,
-            },
+          await this.ledger.postJournal(tx, {
+            userId,
+            currency: "USD",
+            type: "CASINO_WIN",
+            memo: `Casino win ${input.game}`,
+            amountMicros: BigInt(payoutCents) * 10_000n,
+            refType: "CASINO_ROUND",
+            refId: round.id,
+            idempotencyKey: `${round.id}:win`,
           });
         }
 

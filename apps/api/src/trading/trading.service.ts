@@ -1,19 +1,22 @@
 import { BadRequestException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma, $Enums } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService, microsFromDecimal } from "../ledger/ledger.service";
 import { env } from "../config/env";
 import { MarketService } from "./market.service";
 
 const MAX_EXPIRY_MS = 4 * 60 * 60 * 1000;
+const microsFromDollars = (value: number) => BigInt(Math.round(value * 100)) * 1_000_000n;
 
 @Injectable()
 export class TradingService implements OnModuleInit {
   private sweeper?: NodeJS.Timeout;
 
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly market: MarketService,
-  ) {}
+      private readonly prisma: PrismaService,
+      private readonly market: MarketService,
+      private readonly ledger: LedgerService,
+    ) {}
 
   async onModuleInit(): Promise<void> {
     this.sweeper = setInterval(() => void this.settleDue().catch(() => undefined), 1000);
@@ -93,18 +96,15 @@ export class TradingService implements OnModuleInit {
         });
 
         await tx.wallet.update({ where: { id: wallet.id }, data: { balance: lockedBalance - stake } });
-        await tx.ledgerEntry.create({
-          data: {
-            userId,
-            accountType,
-            type: "TRADE_STAKE",
-            amount: -stake,
-            balanceAfter: lockedBalance - stake,
-            currency: wallet.currency,
-            refType: "TRADE",
-            refId: trade.id,
-            idempotencyKey: `${trade.id}:debit`,
-          },
+        await this.ledger.postJournal(tx, {
+          userId,
+          currency: wallet.currency,
+          type: "TRADE_STAKE",
+          memo: `Trade stake ${trade.id}`,
+          amountMicros: -microsFromDollars(stake),
+          refType: "TRADE",
+          refId: trade.id,
+          idempotencyKey: `${trade.id}:debit`,
         });
         await tx.tradeEvent.create({
           data: {
@@ -215,18 +215,15 @@ export class TradingService implements OnModuleInit {
       if (wallet && payout > 0) {
         const balance = Number(wallet.balance.toString()) + payout;
         await tx.wallet.update({ where: { id: wallet.id }, data: { balance } });
-        await tx.ledgerEntry.create({
-          data: {
-            userId: current.userId,
-            accountType: current.accountType,
-            type: outcome === "TIE" ? $Enums.LedgerType.REFUND : $Enums.LedgerType.TRADE_WIN,
-            amount: payout,
-            balanceAfter: balance,
-            currency: wallet.currency,
-            refType: "TRADE",
-            refId: current.id,
-            idempotencyKey: `${current.id}:credit`,
-          },
+        await this.ledger.postJournal(tx, {
+          userId: current.userId,
+          currency: wallet.currency,
+          type: outcome === "TIE" ? "REFUND" : "TRADE_WIN",
+          memo: `Trade settlement ${current.id}`,
+          amountMicros: microsFromDollars(payout),
+          refType: "TRADE",
+          refId: current.id,
+          idempotencyKey: `${current.id}:credit`,
         });
       }
 

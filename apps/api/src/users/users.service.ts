@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { LedgerService, microsFromDecimal } from "../ledger/ledger.service";
 import { env } from "../config/env";
 import { hashPassword, randomToken, verifyPassword } from "../auth/crypto";
 
@@ -24,7 +25,7 @@ const publicSelect = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly ledgerService: LedgerService) {}
 
   async me(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: publicSelect });
@@ -95,12 +96,7 @@ export class UsersService {
   }
 
   async ledger(userId: string, limit: number, before?: string) {
-    const beforeDate = before ? new Date(before) : undefined;
-    return this.prisma.ledgerEntry.findMany({
-      where: { userId, ...(beforeDate ? { createdAt: { lt: beforeDate } } : {}) },
-      orderBy: { createdAt: "desc" },
-      take: Math.min(Math.max(limit, 1), 100),
-    });
+    return this.ledgerService.ledgerFeed(userId, limit, before);
   }
 
   async trades(userId: string, limit: number, assetId?: string, status?: string) {
@@ -134,16 +130,14 @@ export class UsersService {
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.wallet.update({ where: { id: demo.id }, data: { balance: env.demoBalance } });
-      await tx.ledgerEntry.create({
-        data: {
-          userId,
-          accountType: "DEMO",
-          type: "ADJUSTMENT",
-          amount,
-          balanceAfter: env.demoBalance,
-          idempotencyKey: `demo-reset-${randomToken(8)}`,
-          refType: "DEMO_RESET",
-        },
+      await this.ledgerService.postJournal(tx, {
+        userId,
+        currency: demo.currency,
+        type: "ADJUSTMENT",
+        memo: "Demo balance reset",
+        amountMicros: microsFromDecimal(amount.toString()),
+        refType: "DEMO_RESET",
+        idempotencyKey: `demo-reset-${randomToken(8)}`,
       });
       return env.demoBalance;
     });

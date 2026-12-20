@@ -29,7 +29,17 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 - API: `POST /casino/rounds`, `GET /casino/history?limit=`, `GET /casino/provably-fair`, wired through `CasinoModule` in `AppModule`. One transaction per round: lock seed + wallet, debit stake, credit payout, write `CASINO_STAKE`/`CASINO_WIN` ledger rows, increment nonce. Idempotent per `(userId, idempotencyKey)`; bet bounds and insufficient funds rejected.
 - Web: `/en/casino` lobby (five games, RTP/edge, fairness explanation) and `/en/casino/[game]` with a shared bet panel, per-game controls, result stage (Dice bar, Limbo target, Mines 5x5 grid, Plinko board, Crash point), recent rounds, and a provably-fair panel that rehashes the revealed seed and recomputes win/multiplier/payout in the browser via Web Crypto. `apps/web/src/lib/fair.ts` mirrors the engine and `verifyRound()` checks the seed commitment plus the outcome.
 - Verified: API 20/20 tests, API build, web build; HTTP E2E (balance moves, idempotent repeat does not double-debit, 2/2 rounds recompute from revealed seed, client-seed reset to nonce 0, invalid params 400); browser E2E on all five games (bets, balances, verify panel). Fixed a UI bug where an empty client seed was sent and rejected by the DTO — it is now omitted.
-- Known gaps: Crash is instant (no ticking stream), Plinko is fixed at 8 rows, no auto-bet/live bets feed/slots/live tables; casino rows are in `LedgerEntry` but the double-entry journal view (`/users/me/wallet-ledger`) does not list them (same as market orders); the Railway API is still the pre-casino deploy.
+- Known gaps: Crash is instant (no ticking stream), Plinko is fixed at 8 rows, no auto-bet/live bets feed/slots/live tables; the Railway API is still the pre-casino deploy. (The old `LedgerEntry`-only gap was fixed on 2026-12-20 — see the ledger cutover section below.)
+
+## Phase 3b ledger cutover (2026-12-20)
+
+Status: done, built, tested and verified over HTTP. Commit to be recorded on push.
+
+- All wallet-moving writes now post two-entry `JournalEntry` rows through a new `LedgerService.postJournal(tx, ...)` (user account + `SYSTEM_CLEARING_<ccy>`), instead of the legacy single-entry `LedgerEntry`: casino stake/win, market buy hold/sell fill/refund, cancel/expiry refunds, redeem, trade stake/settlement, signup/OAuth demo bonus, demo reset. `/users/me/ledger` and `/users/me/wallet-ledger` both read journals; `ledgerFeed` computes `balanceAfter` by backing out everything newer from the wallet, so historical rows are correct.
+- `apps/api/scripts/backfill-ledger.ts` converts existing `LedgerEntry` rows to journals keyed by the original idempotency key (idempotent; rerun skips). Run once per environment: 70 seeded rows -> 70 journals.
+- `apps/api/scripts/e2e-ledger.ts` is the regression harness: register -> refill -> market buy -> casino round (idempotent repeat) -> rest/cancel an order, then asserts the latest ledger `balanceAfter` equals the wallet. `debug-ledger.ts` is a one-off inspector.
+- Verified: API 20/20 vitest, API build, web build, and E2E (BONUS +10000, REFILL +1000, MARKET_ORDER -10, CASINO_STAKE -2, CASINO_WIN +3.96, cancel refund +5; final wallet == latest balanceAfter; idempotent casino repeat returns the same round). Found and fixed along the way: cents-to-micros was 10,000x too large, and the feed seeded from the current balance instead of backing out later entries.
+- Known gap: legacy `LedgerEntry` rows are not deleted after backfill (kept as an audit table; reads no longer use them). `closeOpenOrders` now runs inside the caller's transaction; the expiry sweeper also wraps its work in a transaction.
 
 ## Current state (Phase 0 + Phase 1)
 
@@ -102,7 +112,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; then continue Phase 2.
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
-3. Phase 3 core is complete (`d124ce3`). Remaining Phase 3 polish: live Crash multiplier stream, auto-bet, live bets feed, a slots/live-table provider seam, and writing casino rounds as double-entry journals so `/users/me/wallet-ledger` shows them.
+3. Phase 3 core is complete (`d124ce3`) and the ledger cutover is done (Phase 3b). Remaining Phase 3 polish: live Crash multiplier stream, auto-bet, live bets feed, a slots/live-table provider seam.
 4. Phase 4: sportsbook simulated feeds, bet slip, settlement/cash-out, trader tools.
 5. Phase 5: VIP/rakeback/promotions/chat/affiliates/slots mock provider.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
