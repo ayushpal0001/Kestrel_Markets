@@ -92,6 +92,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 - Repo is public and builds pass; root `vercel.json` builds `pnpm --filter web build` and points `NEXT_PUBLIC_API_URL` at the old Railway hostname, which now returns a 404/fallback (no service).
 - Vercel MCP has team `kestrel` (Hobby) but no GitHub login connection and no linked projects; the personal team needs a scope grant. Railway MCP account sees no workspace/projects, so the API cannot be deployed or redeployed through it either.
 - Not deployed yet; nothing is live. Blocked on account scopes: GitHub linked to Vercel (or a manual/file deploy) and Railway workspace access for the API. Next: deploy API (Postgres, migrations, env, demo seed) -> web with the new API URL -> smoke test signup/trade/referral -> custom domain.
+- The user deferred hosting to a later session (2026-12-21). No deployment action is pending; do not point anyone at the old Railway URL or claim the site is live.
 
 ## Current state (Phase 0 + Phase 1)
 
@@ -157,8 +158,9 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `974c563` (docs) on top of `d5bc032` (demo referral program), both committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
-- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (referral API and web). The DB includes the referral tables and demo accounts created by the E2E runs (harmless). Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
+- HEAD `c3e9031` (docs) on top of `974c563`/`d5bc032` (referral program), all committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
+- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (referral API and web). The DB includes the referral tables and demo accounts created by the E2E runs (harmless).
+- Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 
 ## Next steps
 
