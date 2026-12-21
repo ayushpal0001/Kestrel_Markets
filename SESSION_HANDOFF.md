@@ -87,6 +87,12 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 - Verified: `apps/api/scripts/e2e-referral.ts` 23/23 (pair registration, pending, trade settles as win and as loss, reward credits once, +5.00 journal with balanceAfter == wallet, repeat reads stable, invalid code, second referee); browser E2E: signup with `?ref=` shows banner/prefilled code + PENDING message, email verification, referrer dashboard shows 1 pending, referee first trade settles as a loss, dashboard flips to Credited 1 / $5.00 / header $10,005.00.
 - Known gaps: `SELF` is not reachable through public signup (a code belongs to another account by construction); no admin reversal/expiry or click/UTM tracking; rewards are demo-only and never pay out in real money; the reward credits on the referee's first settled trade even when that trade loses (by design: first settlement, not first win).
 
+## Hosting status (2026-12-21)
+
+- Repo is public and builds pass; root `vercel.json` builds `pnpm --filter web build` and points `NEXT_PUBLIC_API_URL` at the old Railway hostname, which now returns a 404/fallback (no service).
+- Vercel MCP has team `kestrel` (Hobby) but no GitHub login connection and no linked projects; the personal team needs a scope grant. Railway MCP account sees no workspace/projects, so the API cannot be deployed or redeployed through it either.
+- Not deployed yet; nothing is live. Blocked on account scopes: GitHub linked to Vercel (or a manual/file deploy) and Railway workspace access for the API. Next: deploy API (Postgres, migrations, env, demo seed) -> web with the new API URL -> smoke test signup/trade/referral -> custom domain.
+
 ## Current state (Phase 0 + Phase 1)
 
 - Working dir: `C:/Users/user/kestrel` — pnpm workspace with `apps/web` (Next.js 15 App Router + TS + Tailwind), `apps/api` (NestJS 11 + Prisma + PostgreSQL), and `packages/ledger`, `packages/shared`, `packages/ui`. Turborepo orchestrates `pnpm build`.
