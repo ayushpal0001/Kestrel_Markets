@@ -78,7 +78,7 @@ Status: built and verified in the browser. Commit `fbb0e00` (pushed to origin/ma
 
 ## Referral program (demo) (2026-12-21)
 
-Status: built, migrated, tested and verified over HTTP plus a real browser. Commit to be recorded on push.
+Status: built, migrated, tested and verified over HTTP plus a real browser. Commit `d5bc032` (pushed to origin/main).
 
 - Schema: `ReferralCode` (per-user unique 8-char code from a 32-char alphabet) and `ReferralReward` (referrer code, referee user `@unique`, amount, status PENDING/CREDITED/FAILED, rewardedAt). Migration `20261220093139_add_referral_earn`.
 - API: `POST /auth/register` accepts optional `referralCode` (trimmed/uppercased) and returns `referral: { code, status }` with NONE/PENDING/SELF/INVALID/ALREADY; `GET /referral/me` returns the dashboard (code, rewardAmount, rewards, pendingCount, creditedCount, totalCredited); public `GET /referral/validate/:code`. `ReferralsService.attachSignup` runs inside the signup transaction and creates one PENDING reward per referee; `creditFirstSettlement` runs inside the trade-settlement transaction and credits the referrer's DEMO wallet plus a `REFERRAL_REWARD` journal exactly once (PENDING -> CREDITED, idempotency key `referral-reward-<id>`), returning false when `realMoney` is on.
@@ -151,8 +151,8 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- Phase 0/1 work is committed and pushed: `0b42798` (ledger, wallet, app shell), `8ba3016` (handoff/README), `f55d259` (README ADR count). Working tree clean after `fbb0e00`.
-- HEAD `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade: API, engines, web UI, docs) is committed and pushed. Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds; the DB has 9 sports, 17 leagues and 153 events, plus the new `Trade.policy` column. Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` to the API origin and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
+- HEAD `d5bc032` (demo referral program) is committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
+- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (referral API and web). The DB includes the referral tables and demo accounts created by the E2E runs (harmless). Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
 
 ## Next steps
 
