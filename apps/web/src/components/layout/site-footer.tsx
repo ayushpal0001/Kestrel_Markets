@@ -14,6 +14,7 @@ const productLinks = [
 const companyLinks = [
   { label: "About", href: "about" },
   { label: "Affiliate program", href: "affiliate" },
+  { label: "Refer & earn", href: "refer" },
   { label: "Help center", href: "help" },
   { label: "Contact", href: "contact" },
 ];

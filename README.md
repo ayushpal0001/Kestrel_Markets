@@ -166,6 +166,13 @@ Poll `GET /trades` until `status` is `SETTLED`; the sweeper runs every second an
 
 Verified example: three demo trades settled (two $5 wins, one $10 win) with payouts $8.90/$8.90/$17.80 and demo balance $10,015.60.
 
+## Referral (demo)
+
+- Every account gets a referral code. Share `/en/signup?ref=CODE` (or paste the code into the signup form).
+- The referee's first settled trade credits the referrer's demo wallet with the configured `REFERRAL_REWARD` (default 5 USD virtual) and writes a `REFERRAL_REWARD` ledger entry.
+- Rewards are idempotent: one pending reward per referee, and only a PENDING reward is credited once. The dashboard is at `/refer` (`GET /api/referral/me`); code lookup is public at `GET /api/referral/validate/:code`.
+- Real-money rewards are disabled: `creditFirstSettlement` refuses to credit when `realMoney` is true.
+
 ## Architecture notes
 
 - The client never decides price, expiry, balance or outcome. `/trades` locks the wallet row, uses the latest persisted tick as entry, writes the trade + debit ledger atomically, and returns the trade.
@@ -176,8 +183,8 @@ Verified example: three demo trades settled (two $5 wins, one $10 win) with payo
 ## Deliberate limitations (next phases)
 
 - Redis/BullMQ and Socket.IO are not wired yet; settlement uses an in-process sweeper, and the terminal polls. This is fine for single-instance demo deployment, not multi-instance scale.
-- Admin back office, KYC upload/review, sandbox cashier/deposit/withdrawal endpoints, tournaments/referral/leaderboard APIs, support tickets and CMS are not implemented yet (some informational pages exist).
-- No committed E2E suite yet; the ledger package has 8 passing unit tests, and API/sports behaviour was verified over HTTP and in a real browser. Playwright and load tests are next.
+- Admin back office, KYC upload/review, sandbox cashier/deposit/withdrawal endpoints, tournament/leaderboard APIs and affiliate commission payouts are not implemented yet (some informational pages exist; the demo referral dashboard is implemented).
+- E2E checks live in `apps/api/scripts` (`e2e-ledger.ts`, `e2e-referral.ts`) and were run over HTTP plus a real browser; there is no Playwright suite yet.
 - Casino: Crash resolves instantly (there is no ticking multiplier stream yet), Plinko is fixed at an 8-row board, and auto-bet, the live bets feed, slots and live tables are not built. The lobby only advertises the five shipped games.
 - Casino and market bets are posted as double-entry journals and appear in `/users/me/wallet-ledger`; the casino UI also exposes `GET /casino/history` for round-level detail.
 - Sportsbook: 153 fixtures, no live bet feed, no admin back-office UI, no partial cash-out, no accumulator correlation rules, and results are simulated by the sweeper or entered by an admin; the web UI shows decimal odds only.

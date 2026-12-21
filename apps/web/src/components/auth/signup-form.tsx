@@ -25,7 +25,7 @@ function ageFromDate(value: string): number {
   return age;
 }
 
-export function SignupForm() {
+export function SignupForm({ initialReferralCode = "" }: { initialReferralCode?: string }) {
   const router = useRouter();
   const params = useParams<{ lng: string }>();
   const locale = params?.lng ?? "en";
@@ -38,10 +38,12 @@ export function SignupForm() {
     acceptTerms: false,
     age18: false,
     marketingConsent: false,
+    referralCode: initialReferralCode,
   });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [devEmail, setDevEmail] = useState<string | null>(null);
+  const [referral, setReferral] = useState<{ code: string; status: string } | null>(null);
   const [done, setDone] = useState(false);
 
   const update = (key: string, value: string | boolean) => setForm((current) => ({ ...current, [key]: value }));
@@ -70,8 +72,10 @@ export function SignupForm() {
         acceptTerms: true,
         age18: true,
         marketingConsent: form.marketingConsent,
+        referralCode: form.referralCode.trim() || undefined,
       });
       setDevEmail(result.devEmail ?? null);
+      setReferral(result.referral ?? null);
       setDone(true);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not create the account. Try again.");
@@ -98,6 +102,26 @@ export function SignupForm() {
             <a href={devEmail} className="mt-1 block break-all text-xs font-medium text-accent hover:underline">{devEmail}</a>
           </div>
         )}
+        {referral?.status === "PENDING" && (
+          <div className="mt-3 rounded-lg border border-gold/30 bg-gold/10 p-3 text-xs leading-relaxed text-ink">
+            Referral code saved. Your referrer will earn the demo referral reward after your first settled trade.
+          </div>
+        )}
+        {referral?.status === "INVALID" && (
+          <div className="mt-3 rounded-lg border border-line p-3 text-xs text-muted">
+            That referral code was not recognised. Your demo account was created normally.
+          </div>
+        )}
+        {referral?.status === "SELF" && (
+          <div className="mt-3 rounded-lg border border-line p-3 text-xs text-muted">
+            A referral code cannot be applied to your own account.
+          </div>
+        )}
+        {referral?.status === "ALREADY" && (
+          <div className="mt-3 rounded-lg border border-line p-3 text-xs text-muted">
+            This account is already linked to a referral.
+          </div>
+        )}
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <Link className="flex-1" href={`/${locale}/terminal`}>
             <Button className="w-full">Continue to demo account</Button>
@@ -112,29 +136,40 @@ export function SignupForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      {initialReferralCode && (
+        <div className="rounded-xl border border-gold/30 bg-gold/10 p-3 text-xs leading-relaxed text-ink">
+          You joined with referral code <span className="font-mono font-semibold">{initialReferralCode}</span>. You can change it below if needed.
+        </div>
+      )}
       {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-down/25 bg-down/5 p-3 text-xs text-down">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                {error}
-              </div>
-            )}
+        <div className="flex items-start gap-2 rounded-xl border border-down/25 bg-down/5 p-3 text-xs text-down">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
+        </div>
+      )}
 
-            <div className="rounded-xl border border-gold/30 bg-gold/10 p-3 text-xs leading-relaxed text-ink">
-              <span className="font-semibold">Under 18?</span> The trading terminal is 18+. Try the guest play-and-learn games on the{" "}
-              <a className="font-medium underline" href="/en/#play">
-                home page
-              </a>{" "}
-              instead — no account or real money needed.
-            </div>
+      <div className="rounded-xl border border-gold/30 bg-gold/10 p-3 text-xs leading-relaxed text-ink">
+        <span className="font-semibold">Under 18?</span> The trading terminal is 18+. Try the guest play-and-learn games on the{" "}
+        <a className="font-medium underline" href="/en/#play">
+          home page
+        </a>{" "}
+        instead — no account or real money needed.
+      </div>
 
-            <div>
-              <Label htmlFor="name" required>Full name</Label>
+      <div>
+        <Label htmlFor="name" required>Full name</Label>
         <Input id="name" autoComplete="name" value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="Alex Morgan" required />
       </div>
 
       <div>
         <Label htmlFor="email" required>Email</Label>
         <Input id="email" type="email" autoComplete="email" value={form.email} onChange={(event) => update("email", event.target.value)} placeholder="you@example.com" required />
+      </div>
+
+      <div>
+        <Label htmlFor="referralCode">Referral code (optional)</Label>
+        <Input id="referralCode" value={form.referralCode} onChange={(event) => update("referralCode", event.target.value.toUpperCase())} placeholder="ABC12345" autoComplete="off" maxLength={32} />
+        <p className="mt-1 text-[11px] text-muted">Have a referral link? Paste the code from it.</p>
       </div>
 
       <div>

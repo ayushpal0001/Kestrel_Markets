@@ -72,6 +72,26 @@ export interface Session {
   current: boolean;
 }
 
+export type ReferralRewardStatus = "PENDING" | "CREDITED" | "FAILED";
+
+export interface ReferralReward {
+  id: string;
+  status: ReferralRewardStatus;
+  amount: number;
+  createdAt: string;
+  rewardedAt: string | null;
+  refereeRef: string;
+}
+
+export interface ReferralDashboard {
+  code: string;
+  rewardAmount: number;
+  rewards: ReferralReward[];
+  pendingCount: number;
+  creditedCount: number;
+  totalCredited: number;
+}
+
 export interface Asset {
   id: string;
   symbol: string;

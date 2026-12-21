@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService, microsFromDecimal } from "../ledger/ledger.service";
 import { env } from "../config/env";
 import { MarketService } from "./market.service";
+import { ReferralsService } from "../referrals/referrals.service";
 
 const MAX_EXPIRY_MS = 4 * 60 * 60 * 1000;
 const microsFromDollars = (value: number) => BigInt(Math.round(value * 100)) * 1_000_000n;
@@ -24,6 +25,7 @@ export class TradingService implements OnModuleInit {
       private readonly prisma: PrismaService,
       private readonly market: MarketService,
       private readonly ledger: LedgerService,
+      private readonly referrals: ReferralsService,
     ) {}
 
   async onModuleInit(): Promise<void> {
@@ -260,7 +262,9 @@ export class TradingService implements OnModuleInit {
                 },
               },
             });
-      return true;
-    });
+
+            await this.referrals.creditFirstSettlement(tx, current.userId);
+            return true;
+          });
   }
 }

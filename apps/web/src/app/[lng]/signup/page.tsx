@@ -7,7 +7,9 @@ export const metadata: Metadata = {
   description: "Sign up for Kestrel and get $10,000 in virtual funds to practise short-term trades.",
 };
 
-export default function SignupPage() {
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
+  const { ref } = await searchParams;
+
   return (
     <AuthShell
       title="Create your demo account"
@@ -18,7 +20,7 @@ export default function SignupPage() {
         </p>
       }
     >
-      <SignupForm />
+      <SignupForm initialReferralCode={ref ?? ""} />
     </AuthShell>
   );
 }

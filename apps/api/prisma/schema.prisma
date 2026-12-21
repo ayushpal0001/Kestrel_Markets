@@ -221,104 +221,106 @@ enum LeaderboardPeriod {
 }
 
 model User {
-  id                String       @id @default(cuid())
-  email             String       @unique
-  passwordHash      String?
-  name              String
-  phone             String?
-  country           String       @default("IN")
-  locale            String       @default("en")
-  emailVerifiedAt   DateTime?
-  dateOfBirth       DateTime
-  status            UserStatus   @default(ACTIVE)
-  role              Role         @default(USER)
-  tier              Tier         @default(STANDARD)
-  totalDeposits     Decimal      @default(0) @db.Decimal(18,2)
-  kycStatus         KycStatus    @default(NONE)
-  marketingConsent  Boolean      @default(false)
-  termsAcceptedAt   DateTime?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-  deletedAt         DateTime?
+  id               String     @id @default(cuid())
+  email            String     @unique
+  passwordHash     String?
+  name             String
+  phone            String?
+  country          String     @default("IN")
+  locale           String     @default("en")
+  emailVerifiedAt  DateTime?
+  dateOfBirth      DateTime
+  status           UserStatus @default(ACTIVE)
+  role             Role       @default(USER)
+  tier             Tier       @default(STANDARD)
+  totalDeposits    Decimal    @default(0) @db.Decimal(18, 2)
+  kycStatus        KycStatus  @default(NONE)
+  marketingConsent Boolean    @default(false)
+  termsAcceptedAt  DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deletedAt        DateTime?
 
-  sessions              Session[]
-  mfa                   UserMfa?
-  verificationTokens    VerificationToken[]
-  wallets               Wallet[]
-  ledger                LedgerEntry[]
-  ledgerCashAccounts     LedgerCashAccount[]
-  journals              JournalEntry[]
-  simRefills            SimRefill[]
-  trades                Trade[]
-  sportsBets            SportsBet[]
-  orders                Order[]
-  deposits              Deposit[]
-  withdrawals           Withdrawal[]
-  kycSubmission         KycSubmission?
-  settings              UserSetting?
-  casinoSeeds          CasinoSeed[]
-  casinoRounds         CasinoRound[]
-  tickets               Ticket[]
-  referral              Referral?
-  tournamentParticipants TournamentParticipant[]
-   oauthAccounts    OAuthAccount[]
-   auditLogs        AuditLog[] @relation("AuditActor")
+  sessions                Session[]
+  mfa                     UserMfa?
+  verificationTokens      VerificationToken[]
+  wallets                 Wallet[]
+  ledger                  LedgerEntry[]
+  ledgerCashAccounts      LedgerCashAccount[]
+  journals                JournalEntry[]
+  simRefills              SimRefill[]
+  trades                  Trade[]
+  sportsBets              SportsBet[]
+  orders                  Order[]
+  deposits                Deposit[]
+  withdrawals             Withdrawal[]
+  kycSubmission           KycSubmission?
+  settings                UserSetting?
+  casinoSeeds             CasinoSeed[]
+  casinoRounds            CasinoRound[]
+  tickets                 Ticket[]
+  referral                Referral?
+  referralCode            ReferralCode?
+  referralRewardAsReferee ReferralReward?         @relation("RefereeRewards")
+  tournamentParticipants  TournamentParticipant[]
+  oauthAccounts           OAuthAccount[]
+  auditLogs               AuditLog[]              @relation("AuditActor")
 
   @@index([status])
   @@index([createdAt])
 }
 
 model Session {
-  id                String    @id @default(cuid())
-  userId            String
-  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshTokenHash  String    @unique
-  userAgent         String?
-  ip                String?
-  createdAt         DateTime  @default(now())
-  expiresAt         DateTime
-  revokedAt         DateTime?
-  lastUsedAt        DateTime  @default(now())
-  mfaVerifiedAt     DateTime?
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String    @unique
+  userAgent        String?
+  ip               String?
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime  @default(now())
+  mfaVerifiedAt    DateTime?
 
   @@index([userId])
   @@index([expiresAt])
 }
 
 model UserMfa {
-  id           String    @id @default(cuid())
-  userId       String    @unique
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type         MfaType   @default(TOTP)
-  secret       String
-  confirmedAt  DateTime?
-  lastUsedAt   DateTime?
-  createdAt    DateTime  @default(now())
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        MfaType   @default(TOTP)
+  secret      String
+  confirmedAt DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
 }
 
 model VerificationToken {
-  id          String           @id @default(cuid())
-  tokenHash   String           @unique
-  userId      String?
-  user        User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  email       String?
-  type        VerificationType
-  expiresAt   DateTime
-  usedAt      DateTime?
-  createdAt   DateTime         @default(now())
+  id        String           @id @default(cuid())
+  tokenHash String           @unique
+  userId    String?
+  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String?
+  type      VerificationType
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
 
   @@index([userId])
   @@index([email])
 }
 
 model Wallet {
-  id          String       @id @default(cuid())
+  id          String      @id @default(cuid())
   userId      String
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   accountType AccountType
-  currency    String       @default("USD")
-  balance     Decimal      @default(0) @db.Decimal(18,2)
-  updatedAt   DateTime     @updatedAt
+  currency    String      @default("USD")
+  balance     Decimal     @default(0) @db.Decimal(18, 2)
+  updatedAt   DateTime    @updatedAt
 
   @@unique([userId, accountType])
 }
@@ -329,8 +331,8 @@ model LedgerEntry {
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   accountType    LedgerAccount
   type           LedgerType
-  amount         Decimal       @db.Decimal(18,2)
-  balanceAfter   Decimal       @db.Decimal(18,2)
+  amount         Decimal       @db.Decimal(18, 2)
+  balanceAfter   Decimal       @db.Decimal(18, 2)
   currency       String        @default("USD")
   refType        String?
   refId          String?
@@ -390,107 +392,107 @@ model CasinoRound {
 }
 
 model Asset {
-  id             String            @id @default(cuid())
-  symbol         String            @unique
-  name           String
-  category       AssetCategory
-  decimals       Int               @default(2)
-  minStake       Decimal           @default(1) @db.Decimal(18,2)
-  maxStake       Decimal           @default(5000) @db.Decimal(18,2)
-  payoutRate     Decimal           @default(0.7) @db.Decimal(5,4)
-  status         AssetStatus       @default(ENABLED)
-  isOtc          Boolean           @default(false)
-  expiryOptions  Json
-  tradingHours   Json?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id            String        @id @default(cuid())
+  symbol        String        @unique
+  name          String
+  category      AssetCategory
+  decimals      Int           @default(2)
+  minStake      Decimal       @default(1) @db.Decimal(18, 2)
+  maxStake      Decimal       @default(5000) @db.Decimal(18, 2)
+  payoutRate    Decimal       @default(0.7) @db.Decimal(5, 4)
+  status        AssetStatus   @default(ENABLED)
+  isOtc         Boolean       @default(false)
+  expiryOptions Json
+  tradingHours  Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
-  revisions     AssetRevision[]
-  candles       Candle[]
-  ticks         Tick[]
-  trades        Trade[]
-  signals       Signal[]
-  sentiment     SentimentSnapshot[]
-  tournaments   Tournament[]
+  revisions   AssetRevision[]
+  candles     Candle[]
+  ticks       Tick[]
+  trades      Trade[]
+  signals     Signal[]
+  sentiment   SentimentSnapshot[]
+  tournaments Tournament[]
 
   @@index([status])
   @@index([category])
 }
 
 model AssetRevision {
-  id            String    @id @default(cuid())
+  id            String   @id @default(cuid())
   assetId       String
-  asset         Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  payoutRate    Decimal   @db.Decimal(5,4)
-  minStake      Decimal   @db.Decimal(18,2)
-  maxStake      Decimal   @db.Decimal(18,2)
+  asset         Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  payoutRate    Decimal  @db.Decimal(5, 4)
+  minStake      Decimal  @db.Decimal(18, 2)
+  maxStake      Decimal  @db.Decimal(18, 2)
   expiryOptions Json
   tradingHours  Json?
   changedById   String?
   reason        String?
-  createdAt     DateTime  @default(now())
+  createdAt     DateTime @default(now())
 
   @@index([assetId])
 }
 
 model Tick {
-  id        String   @id @default(cuid())
-  assetId   String
-  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  seq       Int
-  price     Decimal  @db.Decimal(24,8)
-  volume    Decimal? @db.Decimal(24,8)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  seq         Int
+  price       Decimal  @db.Decimal(24, 8)
+  volume      Decimal? @db.Decimal(24, 8)
+  createdAt   DateTime @default(now())
+  entryTrades Trade[]  @relation("EntryTick")
 
   @@unique([assetId, seq])
   @@index([assetId, createdAt])
-  entryTrades Trade[] @relation("EntryTick")
-  }
+}
 
-  model Candle {
-    id        String   @id @default(cuid())
-  assetId   String
-  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  interval  String
-  openAt    DateTime
-  closeAt   DateTime
-  open      Decimal  @db.Decimal(24,8)
-  high      Decimal  @db.Decimal(24,8)
-  low       Decimal  @db.Decimal(24,8)
-  close     Decimal  @db.Decimal(24,8)
-  volume    Decimal? @db.Decimal(24,8)
-  tradeCount Int     @default(0)
+model Candle {
+  id         String   @id @default(cuid())
+  assetId    String
+  asset      Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  interval   String
+  openAt     DateTime
+  closeAt    DateTime
+  open       Decimal  @db.Decimal(24, 8)
+  high       Decimal  @db.Decimal(24, 8)
+  low        Decimal  @db.Decimal(24, 8)
+  close      Decimal  @db.Decimal(24, 8)
+  volume     Decimal? @db.Decimal(24, 8)
+  tradeCount Int      @default(0)
 
   @@unique([assetId, interval, openAt])
   @@index([assetId, interval, openAt])
 }
 
 model Trade {
-  id               String           @id @default(cuid())
-  userId           String
-  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  assetId          String
-  asset            Asset            @relation(fields: [assetId], references: [id])
-  accountType      AccountType      @default(DEMO)
-  direction        TradeDirection
-  stake            Decimal          @db.Decimal(18,2)
-  payoutRate       Decimal          @db.Decimal(5,4)
-  entryPrice       Decimal          @db.Decimal(24,8)
-  entryTickId      String?
-  entryTick        Tick?            @relation("EntryTick", fields: [entryTickId], references: [id])
-  expiryAt         DateTime
-  settledAt        DateTime?
-  outcome          TradeOutcome     @default(PENDING)
-  settlementPrice  Decimal?         @db.Decimal(24,8)
-  payout           Decimal          @default(0) @db.Decimal(18,2)
-  status           TradeStatus      @default(OPEN)
-  policy           String           @default("MARKET")
-  idempotencyKey   String
-  priceSource      String           @default("SIMULATOR")
-  engineVersion    String           @default("1.0.0")
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  events           TradeEvent[]
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetId         String
+  asset           Asset          @relation(fields: [assetId], references: [id])
+  accountType     AccountType    @default(DEMO)
+  direction       TradeDirection
+  stake           Decimal        @db.Decimal(18, 2)
+  payoutRate      Decimal        @db.Decimal(5, 4)
+  entryPrice      Decimal        @db.Decimal(24, 8)
+  entryTickId     String?
+  entryTick       Tick?          @relation("EntryTick", fields: [entryTickId], references: [id])
+  expiryAt        DateTime
+  settledAt       DateTime?
+  outcome         TradeOutcome   @default(PENDING)
+  settlementPrice Decimal?       @db.Decimal(24, 8)
+  payout          Decimal        @default(0) @db.Decimal(18, 2)
+  status          TradeStatus    @default(OPEN)
+  policy          String         @default("MARKET")
+  idempotencyKey  String
+  priceSource     String         @default("SIMULATOR")
+  engineVersion   String         @default("1.0.0")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  events          TradeEvent[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
@@ -510,66 +512,66 @@ model TradeEvent {
 }
 
 model Deposit {
-  id             String           @id @default(cuid())
-  userId         String
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountType    AccountType      @default(DEMO)
-  method         PaymentMethod
-  provider       String           @default("SANDBOX")
-  amount         Decimal          @db.Decimal(18,2)
-  fee            Decimal          @default(0) @db.Decimal(18,2)
-  currency       String           @default("USD")
-  status         DepositStatus    @default(PENDING)
-  providerRef    String?
-  promoCodeId    String?
-  promoCode      PromoCode?       @relation(fields: [promoCodeId], references: [id])
-  createdAt      DateTime         @default(now())
-  completedAt    DateTime?
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountType AccountType   @default(DEMO)
+  method      PaymentMethod
+  provider    String        @default("SANDBOX")
+  amount      Decimal       @db.Decimal(18, 2)
+  fee         Decimal       @default(0) @db.Decimal(18, 2)
+  currency    String        @default("USD")
+  status      DepositStatus @default(PENDING)
+  providerRef String?
+  promoCodeId String?
+  promoCode   PromoCode?    @relation(fields: [promoCodeId], references: [id])
+  createdAt   DateTime      @default(now())
+  completedAt DateTime?
 
   @@index([userId, createdAt])
 }
 
 model Withdrawal {
-  id             String               @id @default(cuid())
-  userId         String
-  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountType    AccountType          @default(LIVE)
-  method         PaymentMethod
-  amount         Decimal              @db.Decimal(18,2)
-  fee            Decimal              @default(0) @db.Decimal(18,2)
-  currency       String               @default("USD")
-  status         WithdrawalStatus     @default(REQUESTED)
-  providerRef    String?
-  bankDetails    String?
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountType     AccountType      @default(LIVE)
+  method          PaymentMethod
+  amount          Decimal          @db.Decimal(18, 2)
+  fee             Decimal          @default(0) @db.Decimal(18, 2)
+  currency        String           @default("USD")
+  status          WithdrawalStatus @default(REQUESTED)
+  providerRef     String?
+  bankDetails     String?
   rejectionReason String?
-  createdAt      DateTime             @default(now())
-  completedAt    DateTime?
+  createdAt       DateTime         @default(now())
+  completedAt     DateTime?
 
   @@index([userId, createdAt])
 }
 
 model PromoCode {
-  id          String      @id @default(cuid())
-  code        String      @unique
-  type        String
-  value       Decimal
-  minDeposit  Decimal     @default(0) @db.Decimal(18,2)
-  maxUses     Int?
-  usedCount   Int         @default(0)
-  expiresAt   DateTime?
-  active      Boolean     @default(true)
+  id         String    @id @default(cuid())
+  code       String    @unique
+  type       String
+  value      Decimal
+  minDeposit Decimal   @default(0) @db.Decimal(18, 2)
+  maxUses    Int?
+  usedCount  Int       @default(0)
+  expiresAt  DateTime?
+  active     Boolean   @default(true)
   deposits   Deposit[]
 
   @@index([active])
 }
 
 model KycSubmission {
-  id              String    @id @default(cuid())
-  userId          String    @unique
-  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status          KycStatus   @default(PENDING)
+  id              String        @id @default(cuid())
+  userId          String        @unique
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          KycStatus     @default(PENDING)
   documents       KycDocument[]
-  submittedAt     DateTime    @default(now())
+  submittedAt     DateTime      @default(now())
   reviewedAt      DateTime?
   reviewedById    String?
   rejectionReason String?
@@ -578,75 +580,75 @@ model KycSubmission {
 }
 
 model KycDocument {
-  id           String           @id @default(cuid())
+  id           String        @id @default(cuid())
   submissionId String
-  submission   KycSubmission    @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   kind         String
   fileName     String
   mimeType     String
   sizeBytes    Int
   storageKey   String
   sha256       String
-  createdAt    DateTime         @default(now())
+  createdAt    DateTime      @default(now())
 
   @@index([submissionId])
 }
 
 model UserSetting {
-  id                   String    @id @default(cuid())
-  userId               String    @unique
-  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  locale                String   @default("en")
-  currency              String   @default("USD")
-  theme                 String   @default("dark")
-  soundEnabled          Boolean  @default(true)
-  oneClickTrade         Boolean  @default(false)
-  confirmations         Boolean  @default(true)
-  emailNotifications    Boolean  @default(true)
-  pushNotifications     Boolean  @default(false)
-  depositLimit          Decimal?
-  dailyLossLimit        Decimal?
-  sessionReminderMin    Int?
-  coolOffUntil          DateTime?
-  selfExclusionUntil    DateTime?
-  updatedAt             DateTime  @updatedAt
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locale             String    @default("en")
+  currency           String    @default("USD")
+  theme              String    @default("dark")
+  soundEnabled       Boolean   @default(true)
+  oneClickTrade      Boolean   @default(false)
+  confirmations      Boolean   @default(true)
+  emailNotifications Boolean   @default(true)
+  pushNotifications  Boolean   @default(false)
+  depositLimit       Decimal?
+  dailyLossLimit     Decimal?
+  sessionReminderMin Int?
+  coolOffUntil       DateTime?
+  selfExclusionUntil DateTime?
+  updatedAt          DateTime  @updatedAt
 }
 
 model Ticket {
-  id        String           @id @default(cuid())
+  id        String          @id @default(cuid())
   userId    String?
-  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   subject   String
-  status    TicketStatus     @default(OPEN)
-  priority  String           @default("normal")
+  status    TicketStatus    @default(OPEN)
+  priority  String          @default("normal")
   messages  TicketMessage[]
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
 
   @@index([userId])
   @@index([status, createdAt])
 }
 
 model TicketMessage {
-  id          String         @id @default(cuid())
+  id          String       @id @default(cuid())
   ticketId    String
-  ticket      Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticket      Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   authorType  TicketAuthor
   body        String
   attachments Attachment[]
-  createdAt   DateTime       @default(now())
+  createdAt   DateTime     @default(now())
 
   @@index([ticketId])
 }
 
 model Attachment {
-  id         String         @id @default(cuid())
-  messageId  String?
-  message    TicketMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  fileName   String
-  url        String
-  sizeBytes  Int
-  createdAt  DateTime       @default(now())
+  id        String         @id @default(cuid())
+  messageId String?
+  message   TicketMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName  String
+  url       String
+  sizeBytes Int
+  createdAt DateTime       @default(now())
 }
 
 model Page {
@@ -662,95 +664,95 @@ model Page {
 }
 
 model Article {
-  id           String    @id @default(cuid())
-  slug         String    @unique
-  title        String
-  excerpt      String?
-  body         String
-  category     String
-  tags         String[]
-  cover        String?
-  author       String
-  status       String    @default("published")
-  publishedAt  DateTime?
-  readingTime  Int       @default(5)
-  createdAt    DateTime  @default(now())
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String?
+  body        String
+  category    String
+  tags        String[]
+  cover       String?
+  author      String
+  status      String    @default("published")
+  publishedAt DateTime?
+  readingTime Int       @default(5)
+  createdAt   DateTime  @default(now())
 
   @@index([category, publishedAt])
 }
 
 model GlossaryTerm {
-  id          String  @id @default(cuid())
-  term        String  @unique
-  slug        String  @unique
-  definition  String
-  category    String?
-  order       Int     @default(0)
+  id         String  @id @default(cuid())
+  term       String  @unique
+  slug       String  @unique
+  definition String
+  category   String?
+  order      Int     @default(0)
 }
 
 model Faq {
-  id        String  @id @default(cuid())
-  question  String
-  answer    String
-  category  String
-  order     Int     @default(0)
+  id       String @id @default(cuid())
+  question String
+  answer   String
+  category String
+  order    Int    @default(0)
 }
 
 model VideoLesson {
-  id           String  @id @default(cuid())
-  title        String
-  slug         String  @unique
-  description  String?
-  videoUrl     String
-  durationSec  Int
-  order        Int     @default(0)
-  published    Boolean @default(true)
+  id          String  @id @default(cuid())
+  title       String
+  slug        String  @unique
+  description String?
+  videoUrl    String
+  durationSec Int
+  order       Int     @default(0)
+  published   Boolean @default(true)
 }
 
 model Tournament {
-  id            String                @id @default(cuid())
-  name          String
-  assetId       String?
-  asset         Asset?                @relation(fields: [assetId], references: [id])
-  startAt       DateTime
-  endAt         DateTime
-  prizePool     Decimal               @db.Decimal(18,2)
-  entryFee      Decimal               @default(0) @db.Decimal(18,2)
-  status        TournamentStatus      @default(UPCOMING)
-  rules         Json?
-  participants  TournamentParticipant[]
+  id           String                  @id @default(cuid())
+  name         String
+  assetId      String?
+  asset        Asset?                  @relation(fields: [assetId], references: [id])
+  startAt      DateTime
+  endAt        DateTime
+  prizePool    Decimal                 @db.Decimal(18, 2)
+  entryFee     Decimal                 @default(0) @db.Decimal(18, 2)
+  status       TournamentStatus        @default(UPCOMING)
+  rules        Json?
+  participants TournamentParticipant[]
 
   @@index([status, startAt])
 }
 
 model TournamentParticipant {
-  id         String            @id @default(cuid())
+  id           String     @id @default(cuid())
   tournamentId String
-  tournament Tournament        @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  userId     String
-  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  score      Decimal           @default(0) @db.Decimal(18,2)
-  profit     Decimal           @default(0) @db.Decimal(18,2)
-  tradesCount Int              @default(0)
-  wins       Int               @default(0)
-  losses     Int               @default(0)
-  joinedAt   DateTime          @default(now())
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score        Decimal    @default(0) @db.Decimal(18, 2)
+  profit       Decimal    @default(0) @db.Decimal(18, 2)
+  tradesCount  Int        @default(0)
+  wins         Int        @default(0)
+  losses       Int        @default(0)
+  joinedAt     DateTime   @default(now())
 
   @@unique([tournamentId, userId])
   @@index([tournamentId, score])
 }
 
 model LeaderboardEntry {
-  id          String             @id @default(cuid())
+  id          String            @id @default(cuid())
   period      LeaderboardPeriod
   displayName String
-  score       Decimal            @db.Decimal(18,2)
+  score       Decimal           @db.Decimal(18, 2)
   tradesCount Int
   wins        Int
   losses      Int
   periodStart DateTime
   periodEnd   DateTime
-  createdAt   DateTime           @default(now())
+  createdAt   DateTime          @default(now())
 
   @@unique([period, displayName, periodStart])
   @@index([period, score])
@@ -784,15 +786,15 @@ model SentimentSnapshot {
 }
 
 model Referral {
-  id              String                 @id @default(cuid())
-  userId          String                 @unique
-  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  code            String                 @unique
-  clicks          Int                    @default(0)
-  signups         Int                    @default(0)
-  commissions     Decimal                @default(0) @db.Decimal(18,2)
-  commissionsPaid Decimal                @default(0) @db.Decimal(18,2)
-  createdAt       DateTime               @default(now())
+  id              String               @id @default(cuid())
+  userId          String               @unique
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code            String               @unique
+  clicks          Int                  @default(0)
+  signups         Int                  @default(0)
+  commissions     Decimal              @default(0) @db.Decimal(18, 2)
+  commissionsPaid Decimal              @default(0) @db.Decimal(18, 2)
+  createdAt       DateTime             @default(now())
   clicksData      ReferralClick[]
   commissionsData ReferralCommission[]
 
@@ -815,11 +817,37 @@ model ReferralCommission {
   referralId String
   referral   Referral @relation(fields: [referralId], references: [id], onDelete: Cascade)
   userId     String?
-  amount     Decimal  @db.Decimal(18,2)
+  amount     Decimal  @db.Decimal(18, 2)
   status     String   @default("PENDING")
   createdAt  DateTime @default(now())
 
   @@index([referralId])
+}
+
+model ReferralCode {
+  id        String           @id @default(cuid())
+  userId    String           @unique
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String           @unique
+  createdAt DateTime         @default(now())
+  rewards   ReferralReward[] @relation("ReferrerRewards")
+
+  @@index([code])
+}
+
+model ReferralReward {
+  id         String       @id @default(cuid())
+  referrerId String
+  referrer   ReferralCode @relation("ReferrerRewards", fields: [referrerId], references: [id], onDelete: Cascade)
+  refereeId  String       @unique
+  referee    User         @relation("RefereeRewards", fields: [refereeId], references: [id], onDelete: Cascade)
+  amount     Decimal      @db.Decimal(18, 2)
+  status     String       @default("PENDING")
+  createdAt  DateTime     @default(now())
+  rewardedAt DateTime?
+
+  @@index([referrerId])
+  @@index([refereeId])
 }
 
 model FeatureFlag {
@@ -831,55 +859,55 @@ model FeatureFlag {
 }
 
 model AuditLog {
-  id        String    @id @default(cuid())
+  id        String   @id @default(cuid())
   actorId   String?
-  actor     User?     @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
   action    String
   entity    String
   entityId  String?
   metadata  Json?
   ip        String?
   userAgent String?
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   @@index([entity, entityId])
   @@index([createdAt])
 }
 
 model AdminAccount {
-  id            String     @id @default(cuid())
-  email         String     @unique
-  passwordHash  String
-  role          AdminRole
-  permissions   String[]   @default([])
-  active        Boolean    @default(true)
-  lastLoginAt   DateTime?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         AdminRole
+  permissions  String[]  @default([])
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   resolvedMarkets Market[] @relation("MarketResolver")
 }
 
 model Market {
-  id                String       @id @default(cuid())
-  slug              String       @unique
+  id                String         @id @default(cuid())
+  slug              String         @unique
   title             String
   description       String?
   category          MarketCategory
-  status            MarketStatus @default(OPEN)
+  status            MarketStatus   @default(OPEN)
   endTime           DateTime
   resolvedOutcomeId String?
   resolvedById      String?
   resolvedAt        DateTime?
   resolutionSource  String?
   createdBy         String?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
-  outcomes       MarketOutcome[]
-  orders         Order[]
-  fills          OrderFill[]
-  resolvedBy     AdminAccount?  @relation("MarketResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  outcomes   MarketOutcome[]
+  orders     Order[]
+  fills      OrderFill[]
+  resolvedBy AdminAccount?   @relation("MarketResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
 
   @@index([status, endTime])
   @@index([category])
@@ -894,7 +922,7 @@ model MarketOutcome {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  orders Order[] @relation("OrderOutcome")
+  orders Order[]     @relation("OrderOutcome")
   fills  OrderFill[] @relation("FillOutcome")
 
   @@unique([marketId, ordinal])
@@ -902,23 +930,23 @@ model MarketOutcome {
 }
 
 model Order {
-  id             String       @id @default(cuid())
+  id             String        @id @default(cuid())
   marketId       String
-  market         Market       @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  market         Market        @relation(fields: [marketId], references: [id], onDelete: Cascade)
   userId         String
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   outcomeId      String
   outcome        MarketOutcome @relation("OrderOutcome", fields: [outcomeId], references: [id], onDelete: Cascade)
   side           OrderSide
   type           OrderType
-  price          Decimal?     @db.Decimal(5, 2)
-  amount         Decimal      @db.Decimal(18, 2)
-  filledAmount   Decimal      @default(0) @db.Decimal(18, 2)
-  sharesFilled   Decimal      @default(0) @db.Decimal(18, 6)
-  status         OrderStatus  @default(OPEN)
+  price          Decimal?      @db.Decimal(5, 2)
+  amount         Decimal       @db.Decimal(18, 2)
+  filledAmount   Decimal       @default(0) @db.Decimal(18, 2)
+  sharesFilled   Decimal       @default(0) @db.Decimal(18, 6)
+  status         OrderStatus   @default(OPEN)
   idempotencyKey String
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   takerFills OrderFill[] @relation("TakerOrder")
   makerFills OrderFill[] @relation("MakerOrder")
@@ -929,19 +957,19 @@ model Order {
 }
 
 model OrderFill {
-  id             String   @id @default(cuid())
-  marketId       String
-  market         Market   @relation(fields: [marketId], references: [id], onDelete: Cascade)
-  outcomeId      String
-  outcome        MarketOutcome @relation("FillOutcome", fields: [outcomeId], references: [id], onDelete: Cascade)
-  takerOrderId   String
-  takerOrder     Order    @relation("TakerOrder", fields: [takerOrderId], references: [id], onDelete: Cascade)
-  makerOrderId   String
-  makerOrder     Order    @relation("MakerOrder", fields: [makerOrderId], references: [id], onDelete: Cascade)
-  price          Decimal  @db.Decimal(5, 2)
-  amount         Decimal  @db.Decimal(18, 2)
-  shares         Decimal  @db.Decimal(18, 6)
-  createdAt      DateTime @default(now())
+  id           String        @id @default(cuid())
+  marketId     String
+  market       Market        @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  outcomeId    String
+  outcome      MarketOutcome @relation("FillOutcome", fields: [outcomeId], references: [id], onDelete: Cascade)
+  takerOrderId String
+  takerOrder   Order         @relation("TakerOrder", fields: [takerOrderId], references: [id], onDelete: Cascade)
+  makerOrderId String
+  makerOrder   Order         @relation("MakerOrder", fields: [makerOrderId], references: [id], onDelete: Cascade)
+  price        Decimal       @db.Decimal(5, 2)
+  amount       Decimal       @db.Decimal(18, 2)
+  shares       Decimal       @db.Decimal(18, 6)
+  createdAt    DateTime      @default(now())
 
   @@unique([takerOrderId, makerOrderId])
   @@index([marketId, createdAt])
@@ -949,20 +977,20 @@ model OrderFill {
 }
 
 model OAuthAccount {
-  id               String   @id @default(cuid())
-  provider         String
+  id                String   @id @default(cuid())
+  provider          String
   providerAccountId String
-  userId           String
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt        DateTime @default(now())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
 
   @@unique([provider, providerAccountId])
   @@index([userId])
 }
 
 model BlockedCountry {
-  code String @id
-  reason String?
+  code      String   @id
+  reason    String?
   createdAt DateTime @default(now())
 }
 
@@ -978,31 +1006,31 @@ enum LedgerAccountKind {
 }
 
 model LedgerCashAccount {
-  id          String            @id @default(cuid())
-  code        String            @unique
-  userId      String?
-  user        User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind        LedgerAccountKind @default(USER)
-  currency    String            @default("USD")
-  normalSide  LedgerSide        @default(DEBIT)
-  metadata    Json?
-  createdAt   DateTime          @default(now())
-  postings    LedgerPosting[]
+  id         String            @id @default(cuid())
+  code       String            @unique
+  userId     String?
+  user       User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       LedgerAccountKind @default(USER)
+  currency   String            @default("USD")
+  normalSide LedgerSide        @default(DEBIT)
+  metadata   Json?
+  createdAt  DateTime          @default(now())
+  postings   LedgerPosting[]
 
   @@index([userId, currency])
   @@index([code])
 }
 
 model JournalEntry {
-  id             String            @id @default(cuid())
-  idempotencyKey String            @unique
+  id             String          @id @default(cuid())
+  idempotencyKey String          @unique
   type           String
   memo           String
   refType        String?
   refId          String?
   userId         String?
-  user           User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt      DateTime          @default(now())
+  user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime        @default(now())
   postings       LedgerPosting[]
 
   @@index([userId, createdAt])
@@ -1010,24 +1038,24 @@ model JournalEntry {
 }
 
 model LedgerPosting {
-  id        String         @id @default(cuid())
+  id        String            @id @default(cuid())
   journalId String
-  journal   JournalEntry   @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  journal   JournalEntry      @relation(fields: [journalId], references: [id], onDelete: Cascade)
   accountId String
   account   LedgerCashAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   amount    BigInt // signed micro-units; debit positive, credit negative
-  createdAt DateTime       @default(now())
+  createdAt DateTime          @default(now())
 
   @@index([accountId])
   @@index([journalId])
 }
 
 model SimRefill {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  amountMicros  BigInt
-  createdAt     DateTime @default(now())
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountMicros BigInt
+  createdAt    DateTime @default(now())
 
   @@index([userId, createdAt])
 }
@@ -1043,46 +1071,46 @@ model Sport {
 }
 
 model League {
-  id      String @id @default(cuid())
-  code    String @unique
+  id      String        @id @default(cuid())
+  code    String        @unique
   name    String
   sportId String
-  sport   Sport  @relation(fields: [sportId], references: [id], onDelete: Cascade)
+  sport   Sport         @relation(fields: [sportId], references: [id], onDelete: Cascade)
   events  SportsEvent[]
 
   @@index([sportId])
 }
 
 model SportsEvent {
-  id              String       @id @default(cuid())
+  id              String         @id @default(cuid())
   leagueId        String
-  league          League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  league          League         @relation(fields: [leagueId], references: [id], onDelete: Cascade)
   startTime       DateTime
-  durationMinutes Int          @default(120)
-  status          EventStatus  @default(SCHEDULED)
+  durationMinutes Int            @default(120)
+  status          EventStatus    @default(SCHEDULED)
   homeTeam        String
   awayTeam        String
-  homeScore       Int          @default(0)
-  awayScore       Int          @default(0)
+  homeScore       Int            @default(0)
+  awayScore       Int            @default(0)
   finishedAt      DateTime?
   resultNote      String?
   scorePlan       Json?
   markets         SportsMarket[]
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   @@index([status, startTime])
   @@index([leagueId, startTime])
 }
 
 model SportsMarket {
-  id         String         @id @default(cuid())
+  id         String            @id @default(cuid())
   eventId    String
-  event      SportsEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event      SportsEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
   kind       MarketKind
   title      String
-  status     MarketStatus   @default(OPEN)
-  line       Decimal?       @db.Decimal(6,2)
+  status     MarketStatus      @default(OPEN)
+  line       Decimal?          @db.Decimal(6, 2)
   selections SportsSelection[]
 
   @@unique([eventId, kind, line])
@@ -1090,14 +1118,14 @@ model SportsMarket {
 }
 
 model SportsSelection {
-  id           String                @id @default(cuid())
-  marketId     String
-  market       SportsMarket          @relation(fields: [marketId], references: [id], onDelete: Cascade)
-  name         String
-  detail       String?
-  odds         Decimal               @db.Decimal(5,2)
-  previousOdds Decimal?              @db.Decimal(5,2)
-  result       BetResult?
+  id            String               @id @default(cuid())
+  marketId      String
+  market        SportsMarket         @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  name          String
+  detail        String?
+  odds          Decimal              @db.Decimal(5, 2)
+  previousOdds  Decimal?             @db.Decimal(5, 2)
+  result        BetResult?
   betSelections SportsBetSelection[]
 
   @@unique([marketId, name])
@@ -1105,19 +1133,19 @@ model SportsSelection {
 }
 
 model SportsBet {
-  id              String       @id @default(cuid())
+  id              String               @id @default(cuid())
   userId          String
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  stake           Decimal      @db.Decimal(18,2)
-  totalOdds       Decimal      @db.Decimal(6,2)
-  potentialPayout Decimal      @db.Decimal(18,2)
-  status          BetStatus    @default(OPEN)
-  result          BetResult    @default(PENDING)
-  payout          Decimal      @default(0) @db.Decimal(18,2)
-  effectiveOdds   Decimal?     @db.Decimal(6,2)
-  cashOutAmount   Decimal?     @db.Decimal(18,2)
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stake           Decimal              @db.Decimal(18, 2)
+  totalOdds       Decimal              @db.Decimal(6, 2)
+  potentialPayout Decimal              @db.Decimal(18, 2)
+  status          BetStatus            @default(OPEN)
+  result          BetResult            @default(PENDING)
+  payout          Decimal              @default(0) @db.Decimal(18, 2)
+  effectiveOdds   Decimal?             @db.Decimal(6, 2)
+  cashOutAmount   Decimal?             @db.Decimal(18, 2)
   cashOutAt       DateTime?
-  placedAt        DateTime     @default(now())
+  placedAt        DateTime             @default(now())
   settledAt       DateTime?
   idempotencyKey  String
   note            String?
@@ -1129,12 +1157,12 @@ model SportsBet {
 }
 
 model SportsBetSelection {
-  id          String            @id @default(cuid())
+  id          String          @id @default(cuid())
   betId       String
-  bet         SportsBet         @relation(fields: [betId], references: [id], onDelete: Cascade)
+  bet         SportsBet       @relation(fields: [betId], references: [id], onDelete: Cascade)
   selectionId String
-  selection   SportsSelection   @relation(fields: [selectionId], references: [id], onDelete: Cascade)
-  odds        Decimal           @db.Decimal(5,2)
+  selection   SportsSelection @relation(fields: [selectionId], references: [id], onDelete: Cascade)
+  odds        Decimal         @db.Decimal(5, 2)
   result      BetResult?
 
   @@unique([betId, selectionId])

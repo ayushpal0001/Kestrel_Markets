@@ -70,7 +70,7 @@ export class AuthController {
     const result = await this.auth.register(body, metaFromRequest(req));
     const csrfToken = randomToken(24);
     setSessionCookies(res, result.accessToken, result.refreshToken, csrfToken);
-    return { user: result.user, csrfToken, devEmail: result.devEmail };
+    return { user: result.user, csrfToken, devEmail: result.devEmail, referral: result.referral };
   }
 
   @Post("login")

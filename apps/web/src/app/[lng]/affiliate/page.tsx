@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { ContentPage } from "@/components/content/content-page";
 
 export const metadata: Metadata = {
@@ -14,6 +16,16 @@ export default function AffiliatePage() {
       title="Affiliate program"
       intro="The affiliate program is enabled in this build with a demo dashboard. Affiliates share a tracked referral link and earn commissions when referred users sign up and meet programme conditions."
     >
+      <section className="flex flex-col gap-4 rounded-2xl border border-gold/25 bg-gold/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gold">Your dashboard</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Get your referral code, track signups and see demo reward status in one place.</p>
+        </div>
+        <Link href="/en/refer">
+          <Button>Open Refer &amp; earn</Button>
+        </Link>
+      </section>
+
       <section className="grid gap-4 sm:grid-cols-3">
         {[
           ["Share", "Publish your referral link in channels you follow and trust."],

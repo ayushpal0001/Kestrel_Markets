@@ -17,6 +17,12 @@ export const signupSchema = z
     acceptTerms: z.literal(true, { errorMap: () => ({ message: "You must accept the terms" }) }),
     age18: z.literal(true, { errorMap: () => ({ message: "You must confirm you are 18 or older" }) }),
     marketingConsent: z.boolean().optional().default(false),
+    referralCode: z
+      .string()
+      .trim()
+      .max(32)
+      .optional()
+      .transform((value) => value?.toUpperCase() || undefined),
   })
   .refine(
     (value) => {

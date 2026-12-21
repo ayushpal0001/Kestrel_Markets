@@ -33,6 +33,7 @@ export const env = {
       return Number.isFinite(value) ? Math.min(Math.max(value, 0.5), 0.95) : 0.70;
     })(),
     demoBalance: Number(process.env.DEFAULT_DEMO_BALANCE ?? 10000),
+  referralReward: process.env.REFERRAL_REWARD ?? "5.00",
   tickMs: Number(process.env.MARKET_TICK_MS ?? 500),
   defaultCountry: process.env.DEFAULT_SIGNUP_COUNTRY ?? "IN",
   smtp: {

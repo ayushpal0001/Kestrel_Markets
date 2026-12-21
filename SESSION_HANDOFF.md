@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-20.
+Read this first if resuming. Last updated: 2026-12-21.
 
 ## What this project is
 
@@ -76,6 +76,17 @@ Status: built and verified in the browser. Commit `fbb0e00` (pushed to origin/ma
 - Age/UX: signup callout and footer link under-18 visitors to the guest `/#play` games; the terminal remains 18+ and real money stays off. No casino jackpot/loot-box gamification was added.
 - Verified: `pnpm build` passes; landing scrollWidth 752 vs viewport 762 (no horizontal overflow), prediction game responds, education quiz reaches 6/6, terminal authenticated with Demo balance/Demo account and no header deposit, and a placed trade settled with the result modal ($9,970.00 balance after losses). Local API/web on :4000/:3000.
 
+## Referral program (demo) (2026-12-21)
+
+Status: built, migrated, tested and verified over HTTP plus a real browser. Commit to be recorded on push.
+
+- Schema: `ReferralCode` (per-user unique 8-char code from a 32-char alphabet) and `ReferralReward` (referrer code, referee user `@unique`, amount, status PENDING/CREDITED/FAILED, rewardedAt). Migration `20261220093139_add_referral_earn`.
+- API: `POST /auth/register` accepts optional `referralCode` (trimmed/uppercased) and returns `referral: { code, status }` with NONE/PENDING/SELF/INVALID/ALREADY; `GET /referral/me` returns the dashboard (code, rewardAmount, rewards, pendingCount, creditedCount, totalCredited); public `GET /referral/validate/:code`. `ReferralsService.attachSignup` runs inside the signup transaction and creates one PENDING reward per referee; `creditFirstSettlement` runs inside the trade-settlement transaction and credits the referrer's DEMO wallet plus a `REFERRAL_REWARD` journal exactly once (PENDING -> CREDITED, idempotency key `referral-reward-<id>`), returning false when `realMoney` is on.
+- Env: `REFERRAL_REWARD` (default `5.00`), documented in `.env.example`.
+- Web: `/en/signup?ref=CODE` prefills the code and shows a banner; the form has a referral field and post-signup status messages; `/en/refer` dashboard (code, copy/share link, pending/credited/total, referee rows with status, empty state); header/footer/account links and an affiliate-page shortcut to it.
+- Verified: `apps/api/scripts/e2e-referral.ts` 23/23 (pair registration, pending, trade settles as win and as loss, reward credits once, +5.00 journal with balanceAfter == wallet, repeat reads stable, invalid code, second referee); browser E2E: signup with `?ref=` shows banner/prefilled code + PENDING message, email verification, referrer dashboard shows 1 pending, referee first trade settles as a loss, dashboard flips to Credited 1 / $5.00 / header $10,005.00.
+- Known gaps: `SELF` is not reachable through public signup (a code belongs to another account by construction); no admin reversal/expiry or click/UTM tracking; rewards are demo-only and never pay out in real money; the reward credits on the referee's first settled trade even when that trade loses (by design: first settlement, not first win).
+
 ## Current state (Phase 0 + Phase 1)
 
 - Working dir: `C:/Users/user/kestrel` — pnpm workspace with `apps/web` (Next.js 15 App Router + TS + Tailwind), `apps/api` (NestJS 11 + Prisma + PostgreSQL), and `packages/ledger`, `packages/shared`, `packages/ui`. Turborepo orchestrates `pnpm build`.
@@ -149,7 +160,7 @@ Status: built and verified in the browser. Commit `fbb0e00` (pushed to origin/ma
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
 3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), and auto-bet is shipped. Remaining Phase 3 polish: live Crash multiplier stream, live bets feed, a slots/live-table provider seam.
 4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
-5. Phase 5: VIP/rakeback/promotions/chat/affiliates/slots mock provider.
+5. Phase 5: VIP/rakeback/promotions/chat/affiliate commission payouts/slots mock provider. The demo referral program is already shipped (see above); remaining affiliate work is commission accounting/payouts, not the referral dashboard.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
 7. Then deploy with `REAL_MONEY_ENABLED=false`; ask before connecting any payment platform.
 

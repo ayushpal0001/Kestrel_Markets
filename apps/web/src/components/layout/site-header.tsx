@@ -7,6 +7,7 @@ import {
   BarChart3,
   Crown,
   GraduationCap,
+  Gift,
   LayoutGrid,
   LogOut,
   Menu,
@@ -36,6 +37,7 @@ const moreItems = [
   { href: "/education", label: "Education", icon: GraduationCap },
   { href: "/tournaments", label: "Tournaments", icon: Trophy },
   { href: "/affiliate", label: "Affiliate", icon: Crown },
+  { href: "/refer", label: "Refer & earn", icon: Gift },
   { href: "/help", label: "Help", icon: Shield },
 ];
 
@@ -54,7 +56,10 @@ export function SiteHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const dict = getDictionary(locale);
 
-  const hrefFor = (suffix: string) => `/${locale}/${suffix}`;
+  const hrefFor = (suffix: string) => {
+    const path = suffix.replace(/^\//, "");
+    return path ? `/${locale}/${path}` : `/${locale}`;
+  };
   const activeProduct = (suffix: string) =>
     pathname?.includes(suffix) || (suffix === "/markets" && pathname === `/${locale}`);
 

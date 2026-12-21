@@ -5,9 +5,10 @@ import type {
   MarketOrder,
   MarketPosition,
   Meta,
-  OrderSide,
-  OrderType,
-  Session,
+    OrderSide,
+    OrderType,
+    ReferralDashboard,
+    Session,
     SportSummary,
     SportsBet,
     SportsEvent,
@@ -109,7 +110,7 @@ function query(params: Record<string, string | number | undefined>): string {
 
 export const authApi = {
   register: (body: Record<string, unknown>) =>
-    apiFetch<{ user: User; csrfToken: string; devEmail?: string }>("/auth/register", {
+    apiFetch<{ user: User; csrfToken: string; devEmail?: string; referral?: { code: string; status: string } }>("/auth/register", {
       method: "POST",
       body: JSON.stringify(body),
     }).then((payload) => rememberCsrf(payload)),
@@ -154,6 +155,12 @@ export const authApi = {
   walletLedger: (limit = 20) => apiFetch<WalletLedgerEntry[]>(`/users/me/wallet-ledger?limit=${limit}`),
   ledger: (limit = 20) => apiFetch<LedgerEntry[]>(`/users/me/ledger?limit=${limit}`),
   trades: (limit = 20) => apiFetch<Trade[]>(`/users/me/trades?limit=${limit}`),
+};
+
+export const referralApi = {
+  me: () => apiFetch<ReferralDashboard>("/referral/me"),
+  validate: (code: string) =>
+    apiFetch<{ valid: boolean; code: string }>(`/referral/validate/${encodeURIComponent(code)}`),
 };
 
 export const assetsApi = {

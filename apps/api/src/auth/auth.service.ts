@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService, microsFromDecimal } from "../ledger/ledger.service";
 import { MailService } from "../mail/mail.service";
 import { TokensService } from "./tokens.service";
+import { ReferralsService } from "../referrals/referrals.service";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./crypto";
 import { decryptSecret, encryptSecret } from "./secret-box";
 import { hashPassword, randomToken, sha256, verifyPassword } from "./crypto";
@@ -39,6 +40,7 @@ export class AuthService {
     private readonly mail: MailService,
     private readonly tokens: TokensService,
     private readonly ledger: LedgerService,
+    private readonly referrals: ReferralsService,
   ) {}
 
   private async safeUser(userId: string) {
@@ -91,6 +93,7 @@ export class AuthService {
     const passwordHash = await hashPassword(dto.password);
     const verificationToken = randomToken(32);
     const demoBalance = env.demoBalance;
+    let referral: Awaited<ReturnType<ReferralsService["attachSignup"]>> | null = null;
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
@@ -128,6 +131,7 @@ export class AuthService {
         refType: "SIGNUP",
         idempotencyKey: `signup-demo-${randomToken(8)}`,
       });
+      referral = await this.referrals.attachSignup(tx, created.id, dto.referralCode);
       return created;
     });
 
@@ -149,6 +153,7 @@ export class AuthService {
       refreshToken: session.refreshToken,
       sessionId: session.sessionId,
       devEmail: mail.dev ? `${env.appUrl}/en/verify-email?token=${verificationToken}` : undefined,
+      referral: referral ?? undefined,
     };
   }
 

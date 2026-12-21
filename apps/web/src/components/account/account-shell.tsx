@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { LayoutDashboard, LogOut, Menu, Settings, Shield, Wallet } from "lucide-react";
+import { Gift, LayoutDashboard, LogOut, Menu, Settings, Shield, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const items = [
   { href: "account", label: "Overview", icon: LayoutDashboard },
+  { href: "refer", label: "Refer & earn", icon: Gift },
   { href: "account/settings", label: "Settings", icon: Settings },
   { href: "account/security", label: "Security", icon: Shield },
   { href: "account/sessions", label: "Devices & sessions", icon: Wallet },
