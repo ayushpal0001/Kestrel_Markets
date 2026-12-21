@@ -151,7 +151,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `d5bc032` (demo referral program) is committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
+- HEAD `974c563` (docs) on top of `d5bc032` (demo referral program), both committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
 - Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (referral API and web). The DB includes the referral tables and demo accounts created by the E2E runs (harmless). Railway API is still an older deploy (pre-casino at last check) and there is no Vercel project yet, so the web app is not deployed. Set `NEXT_PUBLIC_API_URL` and add the web origin to `CORS_ORIGINS` when deploying. Real money off.
 
 ## Next steps
