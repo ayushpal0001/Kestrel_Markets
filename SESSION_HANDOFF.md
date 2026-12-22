@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-21.
+Read this first if resuming. Last updated: 2026-12-22.
 
 ## What this project is
 
@@ -8,7 +8,7 @@ Kestrel Markets is a simulation-first platform combining (A) prediction markets 
 
 ## Live Crash (2026-12-22)
 
-Status: built, migrated, tested and verified over HTTP (30/30 E2E) plus a real browser (loss and win paths, verify panel). Commit to be recorded on push.
+Status: built, migrated, tested and verified over HTTP (30/30 E2E) plus a real browser (loss and win paths, verify panel). Commit `20b0212` on `main` (pushed).
 
 - Schema: `CasinoRoundStatus` (`RUNNING`/`SETTLED`) and `CasinoRound.status`, `startedAt`, `crashPoint`, `autoCashout`, `settledAt`; migration `20261222051544_add_live_crash`. Existing rounds keep `SETTLED` and null crash fields.
 - API: `POST /casino/crash` with `{ bet, autoCashout, clientSeed?, idempotencyKey }` starts a round, debits the stake, writes the `CASINO_STAKE` journal and increments the seed nonce. `GET /casino/crash/:id` returns a live tick (current multiplier, no seed) for a RUNNING round or the settled round with the seed revealed. `GET /casino/crash/:id/stream` is an SSE stream of ~100ms ticks followed by the final settled round. Settlement is server-side and idempotent: lock the row, recompute `CRASH` from the stored seed triple, pay `floor(bet * autoCashOut)` or 0, credit/write `CASINO_WIN` only on a win. A 30s sweeper settles orphaned RUNNING rounds. `POST /casino/rounds` with `game: "CRASH"` now returns 400 and points to the live endpoint.
@@ -171,8 +171,8 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `c3e9031` (docs) on top of `974c563`/`d5bc032` (referral program), all committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
-- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (referral API and web). The DB includes the referral tables and demo accounts created by the E2E runs (harmless).
+- HEAD `20b0212` (live Crash) on top of `c3e9031`/`974c563`/`d5bc032`, all committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
+- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (live Crash API and web). The DB includes the crash tables and demo accounts created by the E2E runs (harmless).
 - Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 
 ## Next steps
