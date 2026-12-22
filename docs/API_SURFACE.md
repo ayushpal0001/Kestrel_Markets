@@ -33,7 +33,11 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - `POST /games/:slug/auto-bet`, `POST /rounds/:id/auto-bet/stop`
 - `GET /provably-fair/verify`, `GET /provably-fair/seed/:roundId`
 - `POST /providers/:provider/launch`, `POST /providers/:provider/round` (adapter seam)
-- `GET /casino/live-bets`, `GET /casino/stats/:userId`
+- `POST /casino/crash` with `{ bet, autoCashout, clientSeed?, idempotencyKey }` starts a RUNNING round and debits the stake. Response withholds `serverSeed`/`crashPoint`; the nonce is incremented.
+- `GET /casino/crash/:id` returns a RUNNING tick (current multiplier, still no seed) or the SETTLED round (seed revealed). If the round's duration has elapsed it settles lazily.
+- `GET /casino/crash/:id/stream` (SSE) sends ~100ms ticks and then the SETTLED round. The server settles at the auto cash-out or at the bust point; concurrent streams settle once via a row lock.
+- 30s in-process sweeper settles RUNNING rounds whose duration has elapsed (orphans when no client is watching).
+- `POST /casino/rounds` with `game: "CRASH"` returns 400; use the live endpoint.
 
 ## Sportsbook (Phase 4)
 - `GET /sports?sport=&status=&query=&limit=` -> `{ events, sports }`; status accepts `upcoming`, `live`, `finished` or `all`

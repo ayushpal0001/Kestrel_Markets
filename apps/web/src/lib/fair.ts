@@ -41,7 +41,8 @@ export interface DerivedOutcome {
 }
 
 export function hexToUint32(hash: string, offset = 0): number {
-  return parseInt(hash.slice(offset, offset + 8), 16);
+  // Unsigned: the server reads the first four bytes big-endian as uint32.
+  return parseInt(hash.slice(offset, offset + 8), 16) >>> 0;
 }
 
 export function unit(hash: string, offset = 0): number {

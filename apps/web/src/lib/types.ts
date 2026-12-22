@@ -295,6 +295,11 @@ export interface CasinoRound {
   serverSeedHash: string;
   serverSeed: string;
   createdAt: string;
+  status?: "RUNNING" | "SETTLED";
+  startedAt?: string;
+  crashPoint?: number | null;
+  autoCashout?: number | null;
+  settledAt?: string | null;
   idempotent?: boolean;
 }
 

@@ -27,6 +27,16 @@ const crashParams = z.object({
   autoCashout: z.coerce.number().min(1.01).max(1000),
 });
 
+const crashStart = z.object({
+  bet,
+  autoCashout: z.coerce.number().min(1.01).max(1000),
+  clientSeed: clientSeed.optional(),
+  idempotencyKey,
+});
+
+export const startCrashSchema = crashStart;
+export type StartCrashInput = z.infer<typeof crashStart>;
+
 export const placeRoundSchema = z.discriminatedUnion("game", [
   z.object({
     game: z.literal("DICE"),

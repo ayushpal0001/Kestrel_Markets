@@ -1,9 +1,10 @@
-import { Controller, Get, Post, Query, Body, UseGuards } from "@nestjs/common";
+import { Controller, Get, Post, Query, Body, Param, Sse, UseGuards } from "@nestjs/common";
+import { Observable } from "rxjs";
 import { ZodValidationPipe } from "../common/zod.pipe";
 import { CurrentUser } from "../common/current-user.decorator";
 import { env } from "../config/env";
 import { CasinoService } from "./casino.service";
-import { placeRoundSchema } from "./casino.dto";
+import { placeRoundSchema, startCrashSchema, type StartCrashInput } from "./casino.dto";
 
 @Controller("casino")
 export class CasinoController {
@@ -30,5 +31,23 @@ export class CasinoController {
     @Body(new ZodValidationPipe(placeRoundSchema)) body: any,
   ) {
     return this.casino.placeRound(userId, body);
+  }
+
+  @Post("crash")
+  startCrash(
+    @CurrentUser("id") userId: string,
+    @Body(new ZodValidationPipe(startCrashSchema)) body: StartCrashInput,
+  ) {
+    return this.casino.startCrash(userId, body);
+  }
+
+  @Get("crash/:id")
+  getCrash(@CurrentUser("id") userId: string, @Param("id") id: string) {
+    return this.casino.getCrash(userId, id);
+  }
+
+  @Sse("crash/:id/stream")
+  crashStream(@CurrentUser("id") userId: string, @Param("id") id: string): Observable<{ data: unknown }> {
+    return this.casino.streamCrash(userId, id);
   }
 }

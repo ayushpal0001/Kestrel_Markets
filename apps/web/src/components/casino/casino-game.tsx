@@ -608,9 +608,9 @@ function Controls({
                   className="mt-3 w-full rounded-xl border border-line bg-panel2 px-3 py-2 font-mono text-ink outline-none focus:border-primary-light/60"
                 />
                 <p className="mt-2 text-[11px] leading-relaxed text-muted">
-                  The round resolves immediately in this build: if the crash point is at or above your cash-out, you are paid at that multiplier.
-                  {hardMode ? " Hard mode minimum is 3.30x (about 30% win chance)." : ""}
-                </p>
+                                  The round runs live: watch the multiplier and it auto-cashes at your target, or busts first.
+                                  {hardMode ? " Hard mode minimum is 3.30x (about 30% win chance)." : ""}
+                                </p>
       </div>
     );
   }
@@ -782,7 +782,7 @@ function IdleView({ game }: { game: CasinoGameId }) {
   );
 }
 
-function FairPanel({
+export function FairPanel({
   fair,
   clientSeed,
   onClientSeedChange,
@@ -868,7 +868,7 @@ function FairPanel({
   );
 }
 
-function HistoryTable({
+export function HistoryTable({
   rounds,
   selectedId,
   onSelect,

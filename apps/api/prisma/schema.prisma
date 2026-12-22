@@ -351,6 +351,11 @@ enum CasinoGame {
   CRASH
 }
 
+enum CasinoRoundStatus {
+  RUNNING
+  SETTLED
+}
+
 /// Per-player seed pair. The server seed is generated once and only its hash is
 /// committed before play; the seed itself travels with the settled round so the
 /// result can be recomputed offline.
@@ -386,6 +391,11 @@ model CasinoRound {
   serverSeedHash String
   idempotencyKey String
   createdAt      DateTime   @default(now())
+  status         CasinoRoundStatus @default(SETTLED)
+  startedAt      DateTime?
+  crashPoint     Float?
+  autoCashout    Float?
+  settledAt      DateTime?
 
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])

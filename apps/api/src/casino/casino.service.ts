@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { Observable } from "rxjs";
 import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService } from "../ledger/ledger.service";
 import { env } from "../config/env";
@@ -18,6 +19,12 @@ import {
 
 const DEMO = "DEMO" as const;
 
+function crashDurationMs(crashPoint: number): number {
+  // Keep short busts snappy and long climbs readable, capped for UX.
+  const seconds = Math.min(45, Math.max(5, 5 + 4 * Math.log2(Math.max(crashPoint, 1.01))));
+  return seconds * 1000;
+}
+
 interface SeedRow {
   id: string;
   serverSeed: string;
@@ -26,9 +33,35 @@ interface SeedRow {
   nonce: number;
 }
 
+interface CrashRoundRow {
+  id: string;
+  userId: string;
+  game: string;
+  betCents: number;
+  payoutCents: number;
+  multiplier: number;
+  won: boolean;
+  result: Prisma.JsonValue;
+  clientSeed: string;
+  nonce: number;
+  serverSeed: string;
+  serverSeedHash: string;
+  idempotencyKey: string;
+  createdAt: Date;
+  status: "RUNNING" | "SETTLED";
+  startedAt: Date | null;
+  crashPoint: number | null;
+  autoCashout: number | null;
+  settledAt: Date | null;
+}
+
 @Injectable()
 export class CasinoService {
-  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService) {}
+  private readonly sweeper?: ReturnType<typeof setInterval>;
+
+  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService) {
+    this.sweeper = setInterval(() => void this.settleStaleCrashRounds().catch(() => undefined), 30_000);
+  }
 
   private async ensureSeed(userId: string, clientSeed?: string): Promise<SeedRow> {
     const existing = await this.prisma.casinoSeed.findUnique({ where: { userId } });
@@ -67,12 +100,12 @@ export class CasinoService {
       serverSeedHash: seed?.serverSeedHash ?? null,
       clientSeed: seed?.clientSeed ?? "",
       nonce: seed?.nonce ?? 0,
-      serverSeedRevealedWithRound: true,
+      serverSeedRevealedWithRound: lastRound ? lastRound.status === "SETTLED" : true,
       previousRound: lastRound
         ? {
             id: lastRound.id,
             game: lastRound.game,
-            serverSeed: lastRound.serverSeed,
+            serverSeed: lastRound.status === "SETTLED" ? lastRound.serverSeed : "",
             clientSeed: lastRound.clientSeed,
             nonce: lastRound.nonce,
             serverSeedHash: lastRound.serverSeedHash,
@@ -100,6 +133,9 @@ export class CasinoService {
   }) {
     const definition = GAMES[input.game];
     if (!definition) throw new BadRequestException("Unknown game");
+    if (input.game === "CRASH") {
+      throw new BadRequestException("Crash is played live; use POST /casino/crash");
+    }
 
     const existing = await this.prisma.casinoRound.findUnique({
       where: { userId_idempotencyKey: { userId, idempotencyKey: input.idempotencyKey } },
@@ -224,6 +260,269 @@ export class CasinoService {
     }
   }
 
+  async startCrash(userId: string, input: { bet: number; autoCashout: number; clientSeed?: string; idempotencyKey: string }) {
+    const existing = await this.prisma.casinoRound.findUnique({
+      where: { userId_idempotencyKey: { userId, idempotencyKey: input.idempotencyKey } },
+    });
+    if (existing) return this.serializeRound(existing, true);
+
+    const definition = GAMES.CRASH;
+    const betCents = Math.round(input.bet * 100);
+    if (betCents < definition.minBetCents || betCents > definition.maxBetCents) {
+      throw new BadRequestException(
+        `Bet must be between $${(definition.minBetCents / 100).toFixed(2)} and $${(definition.maxBetCents / 100).toFixed(2)}`,
+      );
+    }
+    assertHardModeParams("CRASH", { autoCashout: input.autoCashout }, env.harshMode);
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const lockedSeeds = await tx.$queryRaw<Array<Omit<SeedRow, "id"> & { id: string }>>`
+          SELECT id, "serverSeed", "serverSeedHash", "clientSeed", nonce
+          FROM "CasinoSeed"
+          WHERE "userId" = ${userId}
+          FOR UPDATE
+        `;
+        let seed: SeedRow | null = lockedSeeds[0] ?? null;
+
+        if (!seed) {
+          const serverSeed = generateServerSeed();
+          const created = await tx.casinoSeed.create({
+            data: {
+              userId,
+              serverSeed,
+              serverSeedHash: hashServerSeed(serverSeed),
+              clientSeed: input.clientSeed ?? "",
+            },
+          });
+          seed = { id: created.id, serverSeed: created.serverSeed, serverSeedHash: created.serverSeedHash, clientSeed: created.clientSeed, nonce: 0 };
+        } else if (input.clientSeed && input.clientSeed !== seed.clientSeed) {
+          const updated = await tx.casinoSeed.update({
+            where: { id: seed.id },
+            data: { clientSeed: input.clientSeed, nonce: 0 },
+          });
+          seed = { id: updated.id, serverSeed: updated.serverSeed, serverSeedHash: updated.serverSeedHash, clientSeed: updated.clientSeed, nonce: 0 };
+        }
+
+        if (!seed) throw new BadRequestException("Casino seed not available");
+
+        const derivation = playRound("CRASH", { autoCashout: input.autoCashout }, seed.serverSeed, seed.clientSeed, seed.nonce);
+        const crashPoint = (derivation.outcome.detail as { crashPoint: number }).crashPoint;
+        const startedAt = new Date();
+
+        const lockedWallets = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
+          SELECT id, balance FROM "Wallet"
+          WHERE "userId" = ${userId} AND "accountType" = ${DEMO}::"AccountType"
+          FOR UPDATE
+        `;
+        if (lockedWallets.length === 0) throw new BadRequestException("Wallet not found");
+
+        const balanceCents = Math.round(Number(lockedWallets[0].balance) * 100);
+        if (balanceCents < betCents) throw new BadRequestException("Insufficient funds");
+
+        await tx.wallet.update({
+          where: { id: lockedWallets[0].id },
+          data: { balance: new Prisma.Decimal(balanceCents - betCents).div(100) },
+        });
+
+        const round = await tx.casinoRound.create({
+          data: {
+            userId,
+            game: "CRASH",
+            betCents,
+            payoutCents: 0,
+            multiplier: 1,
+            won: false,
+            result: {
+              status: "running",
+              autoCashout: input.autoCashout,
+              startedAt: startedAt.toISOString(),
+            },
+            clientSeed: seed.clientSeed,
+            nonce: seed.nonce,
+            serverSeedHash: seed.serverSeedHash,
+            serverSeed: seed.serverSeed,
+            idempotencyKey: input.idempotencyKey,
+            status: "RUNNING",
+            startedAt,
+            crashPoint,
+            autoCashout: input.autoCashout,
+          },
+        });
+
+        await this.ledger.postJournal(tx, {
+          userId,
+          currency: "USD",
+          type: "CASINO_STAKE",
+          memo: "Casino stake Crash",
+          amountMicros: -BigInt(betCents) * 10_000n,
+          refType: "CASINO_ROUND",
+          refId: round.id,
+          idempotencyKey: `${round.id}:stake`,
+        });
+
+        await tx.casinoSeed.update({ where: { id: seed.id }, data: { nonce: { increment: 1 } } });
+
+        const final = await tx.casinoRound.findUnique({ where: { id: round.id } });
+        if (!final) throw new BadRequestException("Round not found");
+        return this.serializeRound(final, false);
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === "Insufficient funds") throw new BadRequestException("Insufficient funds");
+      throw error;
+    }
+  }
+
+  async getCrash(userId: string, id: string) {
+    const round = await this.prisma.casinoRound.findFirst({ where: { id, userId } });
+    if (!round) throw new NotFoundException("Round not found");
+    if (round.status === "RUNNING") {
+      const elapsed = Date.now() - round.startedAt!.getTime();
+      const durationMs = crashDurationMs(round.crashPoint!);
+      if (elapsed >= durationMs) return this.settleCrash(userId, round.id);
+      // Live view for reconnects/polling: the current multiplier, still no seed.
+      const multiplier = 1 + (round.crashPoint! - 1) * Math.min(elapsed / durationMs, 1);
+      return { ...this.serializeRound(round, false), multiplier: Math.floor(multiplier * 100) / 100 };
+    }
+    return this.serializeRound(round, false);
+  }
+
+  async settleCrash(userId: string, roundId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<CrashRoundRow[]>`
+        SELECT *
+        FROM "CasinoRound"
+        WHERE id = ${roundId} AND "userId" = ${userId}
+        FOR UPDATE
+      `;
+      const round = locked[0];
+      if (!round) throw new NotFoundException("Round not found");
+      if (round.status === "SETTLED") return this.serializeRound(round, true);
+
+      const derivation = playRound(
+        "CRASH",
+        { autoCashout: round.autoCashout! },
+        round.serverSeed,
+        round.clientSeed,
+        round.nonce,
+      );
+      const payout = settleStake(round.betCents, derivation.outcome);
+      const detail = derivation.outcome.detail as Record<string, unknown>;
+      const updated = await tx.casinoRound.update({
+        where: { id: round.id },
+        data: {
+          status: "SETTLED",
+          settledAt: new Date(),
+          won: derivation.outcome.win,
+          payoutCents: payout,
+          multiplier: derivation.outcome.multiplier,
+          result: { ...detail, status: derivation.outcome.win ? "cashed" : "busted" },
+        },
+      });
+
+      if (payout > 0) {
+        const lockedWallets = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
+          SELECT id, balance FROM "Wallet"
+          WHERE "userId" = ${userId} AND "accountType" = ${DEMO}::"AccountType"
+          FOR UPDATE
+        `;
+        if (lockedWallets.length === 0) throw new BadRequestException("Wallet not found");
+        const balanceCents = Math.round(Number(lockedWallets[0].balance) * 100);
+        await tx.wallet.update({
+          where: { id: lockedWallets[0].id },
+          data: { balance: new Prisma.Decimal(balanceCents + payout).div(100) },
+        });
+        await this.ledger.postJournal(tx, {
+          userId,
+          currency: "USD",
+          type: "CASINO_WIN",
+          memo: "Casino win Crash",
+          amountMicros: BigInt(payout) * 10_000n,
+          refType: "CASINO_ROUND",
+          refId: round.id,
+          idempotencyKey: `${round.id}:win`,
+        });
+      }
+
+      return this.serializeRound(updated, false);
+    });
+  }
+
+  /** Live multiplier ticks for one round. Settles the round at the target or bust. */
+  streamCrash(userId: string, id: string): Observable<{ data: unknown }> {
+    return new Observable((observer) => {
+      let active = true;
+      const timer = setInterval(() => {
+        if (!active) return;
+        void (async () => {
+          try {
+            const round = await this.prisma.casinoRound.findFirst({ where: { id, userId } });
+            if (!round) {
+              active = false;
+              observer.error(new NotFoundException("Round not found"));
+              return;
+            }
+            if (round.status === "SETTLED") {
+              active = false;
+              observer.next({ data: this.serializeRound(round, false) });
+              observer.complete();
+              clearInterval(timer);
+              return;
+            }
+
+            const elapsed = Date.now() - round.startedAt!.getTime();
+            const durationMs = crashDurationMs(round.crashPoint!);
+            const ratio = Math.min(elapsed / durationMs, 1);
+            const multiplier = 1 + (round.crashPoint! - 1) * ratio;
+
+            if (elapsed >= durationMs || multiplier >= round.autoCashout!) {
+              const settled = await this.settleCrash(userId, round.id);
+              active = false;
+              observer.next({ data: settled });
+              observer.complete();
+              clearInterval(timer);
+              return;
+            }
+
+            observer.next({
+              data: {
+                id: round.id,
+                status: "RUNNING",
+                multiplier: Math.floor(multiplier * 100) / 100,
+                autoCashout: round.autoCashout,
+                bet: round.betCents / 100,
+              },
+            });
+          } catch (error) {
+            active = false;
+            observer.error(error);
+            clearInterval(timer);
+          }
+        })();
+      }, 100);
+
+      return () => {
+        active = false;
+        clearInterval(timer);
+      };
+    });
+  }
+
+  private async settleStaleCrashRounds() {
+    const rounds = await this.prisma.casinoRound.findMany({
+      where: { game: "CRASH", status: "RUNNING" },
+      orderBy: { startedAt: "asc" },
+      take: 50,
+    });
+    for (const round of rounds) {
+      if (!round.startedAt) continue;
+      const age = Date.now() - round.startedAt.getTime();
+      const durationMs = crashDurationMs(round.crashPoint ?? 1.01);
+      if (age < durationMs) continue;
+      await this.settleCrash(round.userId, round.id).catch(() => undefined);
+    }
+  }
+
   private serializeRound(round: {
     id: string;
     game: string;
@@ -238,7 +537,13 @@ export class CasinoService {
     serverSeed: string;
     createdAt: Date;
     idempotencyKey: string;
+    status: "RUNNING" | "SETTLED";
+    startedAt: Date | null;
+    crashPoint: number | null;
+    autoCashout: number | null;
+    settledAt: Date | null;
   }, idempotent: boolean) {
+    const running = round.status === "RUNNING";
     const out: Record<string, unknown> = {
       id: round.id,
       game: round.game,
@@ -250,8 +555,17 @@ export class CasinoService {
       clientSeed: round.clientSeed,
       nonce: round.nonce,
       serverSeedHash: round.serverSeedHash,
-      serverSeed: round.serverSeed,
+      // The server seed is revealed only with the settled round; exposing it
+      // while a round is running would let the client derive the crash point.
+      serverSeed: running ? "" : round.serverSeed,
       createdAt: round.createdAt.toISOString(),
+      status: round.status,
+      startedAt: (round.startedAt ?? round.createdAt).toISOString(),
+      autoCashout: round.autoCashout,
+      // The crash point stays hidden until the round settles; ticks reveal it
+      // progressively and the final result commits it.
+      crashPoint: running ? null : round.crashPoint,
+      settledAt: round.settledAt ? round.settledAt.toISOString() : null,
       idempotent,
     };
     return out;

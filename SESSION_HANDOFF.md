@@ -6,6 +6,19 @@ Read this first if resuming. Last updated: 2026-12-21.
 
 Kestrel Markets is a simulation-first platform combining (A) prediction markets with central order books and oracle resolution, (B) a crypto-style casino with provably fair original games, and (C) a sportsbook with simulated feeds, in one account and one wallet. Everything runs in SIMULATION MODE by default: 10,000 Play USD, virtual crypto balances, sandbox gateways, simulated price/odds/results and a mock game provider. Real money is behind `REAL_MONEY_ENABLED` (default false) plus per-product/per-country flags and stays off until licensing, payment/custody providers, KYC/AML and legal review are in place.
 
+## Live Crash (2026-12-22)
+
+Status: built, migrated, tested and verified over HTTP (30/30 E2E) plus a real browser (loss and win paths, verify panel). Commit to be recorded on push.
+
+- Schema: `CasinoRoundStatus` (`RUNNING`/`SETTLED`) and `CasinoRound.status`, `startedAt`, `crashPoint`, `autoCashout`, `settledAt`; migration `20261222051544_add_live_crash`. Existing rounds keep `SETTLED` and null crash fields.
+- API: `POST /casino/crash` with `{ bet, autoCashout, clientSeed?, idempotencyKey }` starts a round, debits the stake, writes the `CASINO_STAKE` journal and increments the seed nonce. `GET /casino/crash/:id` returns a live tick (current multiplier, no seed) for a RUNNING round or the settled round with the seed revealed. `GET /casino/crash/:id/stream` is an SSE stream of ~100ms ticks followed by the final settled round. Settlement is server-side and idempotent: lock the row, recompute `CRASH` from the stored seed triple, pay `floor(bet * autoCashOut)` or 0, credit/write `CASINO_WIN` only on a win. A 30s sweeper settles orphaned RUNNING rounds. `POST /casino/rounds` with `game: "CRASH"` now returns 400 and points to the live endpoint.
+- Fairness/leak guards: the server seed and crash point are withheld while RUNNING (`serverSeed: ""`, `crashPoint: null`, running `result` has no crash point); `GET /casino/provably-fair` also blanks the last round's seed while it is running. The final result commits the crash point and the client recomputes it with HMAC-SHA256.
+- Timing: round duration is `clamp(5 + 4*log2(crashPoint), 5, 45)` seconds with a linear multiplier curve; the auto cash-out and bust are both evaluated server-side. Fixed a ms-vs-seconds unit bug in the first pass that made `GET /casino/crash/:id` settle every round immediately.
+- Web: dedicated `/en/casino/crash` component (`apps/web/src/components/casino/crash-game.tsx`) with a live multiplier, auto cash-out target, bet panel, settlement notice, recent rounds filtered to live rounds, and the shared provably-fair/verify panel. It opens the SSE stream with `fetch` + `ReadableStream` (credentials included) and polls `GET /casino/crash/:id` as a fallback. Reuses `FairPanel`/`HistoryTable` from the generic casino component.
+- Fixed `hexToUint32` in `apps/web/src/lib/fair.ts` to use `>>> 0` so the client matches the server's unsigned uint32 (the old signed parse could disagree on hashes with the high bit set). Fixed the win-chance label (was 3000% for a 3.30x target; now 30.00%).
+- Verified: API 37/37 vitest, API build, web build; E2E `apps/api/scripts/e2e-crash-live.ts` 30/30 (hidden seed/point while running, tick read, two concurrent streams settle once with one stake and one win journal, idempotent replay does not re-debit, loss path, crash point/payout recomputation from the revealed seed). Browser: $10 at 3.30x busted at 1.28x (balance 8,790.30), then won at 3.30x (+$33.00, balance 8,803.30), history shows `CRASH +33.00`, and "Verify round" returns commitment/outcome verified. Legacy one-shot CRASH rows are filtered out of the live history.
+- Known gaps: auto cash-out only (no manual early cash-out), no live bets feed/slots/live-table seam, single-instance in-process sweeper, and a running round is not rehydrated if the tab is fully reloaded (it settles server-side and appears in history afterward). Hosting is still deferred and nothing is deployed.
+
 ## Phase 2 prediction markets (2026-12-19)
 
 Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Commit `061f37a` on `main` (not pushed yet).
@@ -30,7 +43,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 - Web: `/en/casino` lobby (five games, RTP/edge, fairness explanation) and `/en/casino/[game]` with a shared bet panel, per-game controls, result stage (Dice bar, Limbo target, Mines 5x5 grid, Plinko board, Crash point), recent rounds, and a provably-fair panel that rehashes the revealed seed and recomputes win/multiplier/payout in the browser via Web Crypto. `apps/web/src/lib/fair.ts` mirrors the engine and `verifyRound()` checks the seed commitment plus the outcome.
 - Verified: API 20/20 tests, API build, web build; HTTP E2E (balance moves, idempotent repeat does not double-debit, 2/2 rounds recompute from revealed seed, client-seed reset to nonce 0, invalid params 400); browser E2E on all five games (bets, balances, verify panel). Fixed a UI bug where an empty client seed was sent and rejected by the DTO — it is now omitted.
 - Auto-bet (2026-12-20): the bet panel has an Auto bet toggle, a 5-100 target, Start/Stop and a live `placed/target` progress; each round uses a fresh idempotency key and the loop stops on error or when stopped. Verified in a real browser on dev and prod: 5 Dice rounds placed (nonces 1-5), balance reconciled (+$29.20 for 4 wins/1 loss at $10), and the DB shows the expected rounds.
-- Known gaps: Crash is instant (no ticking stream), Plinko is fixed at 8 rows, no live bets feed/slots/live tables; the Railway API is still the pre-casino deploy. (The old `LedgerEntry`-only gap was fixed on 2026-12-20 — see the ledger cutover section below.)
+- Known gaps: Plinko is fixed at 8 rows, no live bets feed/slots/live tables; the Railway API is still the pre-casino deploy. (Crash is live now — see the Live Crash section above. The old `LedgerEntry`-only gap was fixed on 2026-12-20 — see the ledger cutover section below.)
 
 ## Phase 3b ledger cutover (2026-12-20)
 
@@ -166,7 +179,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; real money stays off.
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
-3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), and auto-bet is shipped. Remaining Phase 3 polish: live Crash multiplier stream, live bets feed, a slots/live-table provider seam.
+3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, and live Crash is shipped (see above). Remaining Phase 3 polish: live bets feed, a slots/live-table provider seam.
 4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
 5. Phase 5: VIP/rakeback/promotions/chat/affiliate commission payouts/slots mock provider. The demo referral program is already shipped (see above); remaining affiliate work is commission accounting/payouts, not the referral dashboard.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
