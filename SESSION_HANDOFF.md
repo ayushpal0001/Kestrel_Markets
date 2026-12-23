@@ -19,6 +19,17 @@ Status: built, migrated, tested and verified over HTTP (30/30 E2E) plus a real b
 - Verified: API 37/37 vitest, API build, web build; E2E `apps/api/scripts/e2e-crash-live.ts` 30/30 (hidden seed/point while running, tick read, two concurrent streams settle once with one stake and one win journal, idempotent replay does not re-debit, loss path, crash point/payout recomputation from the revealed seed). Browser: $10 at 3.30x busted at 1.28x (balance 8,790.30), then won at 3.30x (+$33.00, balance 8,803.30), history shows `CRASH +33.00`, and "Verify round" returns commitment/outcome verified. Legacy one-shot CRASH rows are filtered out of the live history.
 - Known gaps: no manual early cash-out in the legacy one-shot CRASH path (the live endpoint supports it), no live bets feed/slots/live-table seam, single-instance in-process sweeper, and a running round is not rehydrated if the tab is fully reloaded (it settles server-side and appears in history afterward). Hosting is still deferred and nothing is deployed.
 
+## Live Crash manual cash-out (2026-12-23)
+
+Status: built, tested and verified over HTTP plus a real browser. Commit `bec017e` on `main` (pushed).
+
+- New endpoint `POST /casino/crash/:id/cashout` (owner-only, idempotent). It locks the round, settles it at the current public multiplier (`crashMultiplierAt` from the committed crash point and elapsed time), pays `floor(betCents * multiplier)`, writes the `CASINO_WIN` journal, and records `result.status = "cashed"` with `cashOutMultiplier`/`cashOutAt`. A repeat returns the settled round with `idempotent: true` and no second journal/wallet movement.
+- If the round already busted or the auto target was reached, the normal deterministic settlement runs instead, so the payout is exactly the auto target. Demo hard mode requires 3.30x or better for a manual cash-out (400 below); a multiplier at/below 1.00x is rejected.
+- Fairness: the seed/crash point are committed and revealed on settlement. The client verifies a manual cash-out by recomputing the crash point, checking the round had not busted, and checking the multiplier against the public curve at the recorded `cashOutAt` (extended `verifyRound` in `apps/web/src/lib/fair.ts`). Fixed a client payout-floor bug: verification now floors in cents (`Math.floor(Math.round(bet*100)*multiplier)/100`) to match the server, avoiding `10 × 3.43` flooring to 34.29.
+- Web: `/en/casino/crash` has a Cash out button while a round is running (disabled in hard mode below 3.30x with a hint), aborts the SSE stream, applies the final round, refreshes balance/history/fair, and shows "Cashed out at Xx · won $Y".
+- Verified: API 37/37 vitest, API build, web build; `e2e-crash-live.ts` 46/46 (manual cash-out above the floor, payout = floor(stake × multiplier), crash point/curve recomputation, one stake + one win journal, repeat cash-out idempotent, hard-mode 400 below 3.30x). Browser: rounds busted below 3.30x with the button disabled, then a $10 round cashed at 3.43x for $34.30 with the balance reconciled; "Verify round" returns the success state for the manual cash-out.
+- Known gaps: same as live Crash (no manual early cash-out in the legacy one-shot CRASH path, no live bets feed/slots/live-table seam, single-instance sweeper, a running round is not rehydrated on a full reload).
+
 ## Phase 2 prediction markets (2026-12-19)
 
 Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Commit `061f37a` on `main` (not pushed yet).
@@ -171,7 +182,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `20b0212` (live Crash) on top of `c3e9031`/`974c563`/`d5bc032`, all committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
+- HEAD `bec017e` (manual Crash cash-out) on top of `20b0212`/`c3e9031`/`974c563`/`d5bc032`, all committed and pushed to origin/main; working tree clean. Prior history: `5a66094`/`e786280` (kid-friendly artwork, confetti and motion polish), `fbb0e00` (Phase 4 sportsbook + demo hard mode + playful web upgrade).
 - Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (live Crash API and web). The DB includes the crash tables and demo accounts created by the E2E runs (harmless).
 - Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 
@@ -179,7 +190,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; real money stays off.
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
-3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, and live Crash is shipped (see above). Remaining Phase 3 polish: live bets feed, a slots/live-table provider seam.
+3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, and live Crash is shipped including manual cash-out (see above). Remaining Phase 3 polish: live bets feed, a slots/live-table provider seam.
 4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
 5. Phase 5: VIP/rakeback/promotions/chat/affiliate commission payouts/slots mock provider. The demo referral program is already shipped (see above); remaining affiliate work is commission accounting/payouts, not the referral dashboard.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
