@@ -50,6 +50,10 @@ Simulation builds default to `DEMO_HARSH_MODE=true` with `DEMO_LOSS_RATE=0.70`; 
 
 Casino hard mode leaves the provably-fair seeds and HMAC derivation untouched; it restricts the player-facing settings so win chance is at most ~30%: Dice Under target <=30 / Over >=70, Limbo and Crash auto-cash-out >=3.30x, Mines 8+ mines and 3+ picks (8/3 wins 29.57%), and Plinko high risk (center bucket only, ~72.7% loss). The UI defaults to those values and shows a banner; `/casino/config` and `/trades/config` expose the mode. A Mines engine fix makes the revealed cell sample independent of the mine layout, so picks below the mine count can now be safe (previously such rounds always lost); rounds placed before this fix with picks < mines may verify differently. Verified with 37 API tests, a 40-trade sample of 28 losses / 12 wins, 60 hard Dice rounds, and browser flows on all five casino games plus the terminal. Disable with `DEMO_HARSH_MODE=false` (restart the API and reload the web app).
 
+### Momentum progression (built 2026-12-23)
+
+XP, levels, daily streaks, check-ins, 14 achievements and 3 daily goals run across the terminal, casino and sportsbook. Settlements earn XP (10 base, +5 win, +5 manual Crash cash-out); achievements pay 50-500; daily goals pay 50 on completion; a check-in pays 5. Placement alone earns nothing. The API exposes `GET /progress/me` and `POST /progress/check-in`; the web app adds a persistent header XP/streak widget and a `/en/progress` (and `/ar/progress`) dashboard with the daily challenge, achievements, lifetime stats, recent XP feed and a check-in button. The progress e2e (`apps/api/scripts/e2e-progress.ts`) passes 36/36, including replay/idempotency checks for trades, casino rounds and sports bets. Real money remains disabled; demo hard mode is unchanged.
+
 ### Playful demo & learning mode (2026-12-20)
 
 A light animation/learning layer sits on top of the existing demo, aimed at younger users without changing settlement, payouts or risk:

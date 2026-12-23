@@ -14,6 +14,7 @@ import {
   PanelRightOpen,
   Search,
   Shield,
+  Sparkles,
   Trophy,
   UserRound,
   X,
@@ -25,6 +26,7 @@ import { useAuth } from "@/lib/auth";
 import { getDictionary } from "@/lib/dictionary";
 import { AccountMenu } from "./account-menu";
 import { NotificationsMenu } from "./notifications-menu";
+import { ProgressWidget } from "@/components/progress/progress-widget";
 
 const products = [
   { href: "/markets", label: "Markets", icon: BarChart3 },
@@ -33,6 +35,7 @@ const products = [
 ];
 
 const moreItems = [
+  { href: "/progress", label: "Momentum", icon: Sparkles },
   { href: "/account-types", label: "Account types", icon: UserRound },
   { href: "/education", label: "Education", icon: GraduationCap },
   { href: "/tournaments", label: "Tournaments", icon: Trophy },
@@ -115,7 +118,10 @@ export function SiteHeader({
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             {user ? (
-              <AccountMenu locale={locale} />
+              <>
+                <ProgressWidget href={hrefFor("progress")} />
+                <AccountMenu locale={locale} />
+              </>
             ) : (
               <div className="hidden items-center gap-1 sm:flex">
                 <Link href={hrefFor("login")} className="rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:text-ink">

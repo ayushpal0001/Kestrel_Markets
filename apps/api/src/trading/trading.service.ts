@@ -6,6 +6,7 @@ import { LedgerService, microsFromDecimal } from "../ledger/ledger.service";
 import { env } from "../config/env";
 import { MarketService } from "./market.service";
 import { ReferralsService } from "../referrals/referrals.service";
+import { ProgressService } from "../progress/progress.service";
 
 const MAX_EXPIRY_MS = 4 * 60 * 60 * 1000;
 const microsFromDollars = (value: number) => BigInt(Math.round(value * 100)) * 1_000_000n;
@@ -22,11 +23,12 @@ export class TradingService implements OnModuleInit {
   private sweeper?: NodeJS.Timeout;
 
   constructor(
-      private readonly prisma: PrismaService,
-      private readonly market: MarketService,
-      private readonly ledger: LedgerService,
-      private readonly referrals: ReferralsService,
-    ) {}
+    private readonly prisma: PrismaService,
+    private readonly market: MarketService,
+    private readonly ledger: LedgerService,
+    private readonly referrals: ReferralsService,
+    private readonly progress: ProgressService,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     this.sweeper = setInterval(() => void this.settleDue().catch(() => undefined), 1000);
@@ -80,7 +82,7 @@ export class TradingService implements OnModuleInit {
     if (!entryTick) throw new BadRequestException("Market data is warming up; try again shortly");
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const placed = await this.prisma.$transaction(async (tx) => {
         const locked = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
           SELECT id, balance FROM "Wallet" WHERE id = ${wallet.id} FOR UPDATE
         `;
@@ -99,9 +101,9 @@ export class TradingService implements OnModuleInit {
             entryPrice: entryTick.price,
             entryTickId: entryTick.id,
             expiryAt,
-                        idempotencyKey: input.idempotencyKey,
-                        priceSource: "SIMULATOR",
-                        policy: env.harshMode ? "DEMO_HARSH" : "MARKET",
+            idempotencyKey: input.idempotencyKey,
+            priceSource: "SIMULATOR",
+            policy: env.harshMode ? "DEMO_HARSH" : "MARKET",
           },
           include: { asset: true },
         });
@@ -131,6 +133,8 @@ export class TradingService implements OnModuleInit {
         });
         return trade;
       });
+      await this.recordActionSafely(userId, placed.id);
+      return placed;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         const duplicate = await this.prisma.trade.findUnique({
@@ -140,6 +144,19 @@ export class TradingService implements OnModuleInit {
         if (duplicate) return duplicate;
       }
       throw error;
+    }
+  }
+
+  private async recordActionSafely(userId: string, tradeId: string) {
+    try {
+      await this.progress.recordAction(userId, {
+        key: `trade:${tradeId}:open`,
+        action: "trade",
+        refType: "TRADE",
+        refId: tradeId,
+      });
+    } catch (error) {
+      console.error("[progress] trade action award failed", error);
     }
   }
 
@@ -191,7 +208,7 @@ export class TradingService implements OnModuleInit {
   }
 
   private async settleOne(trade: any): Promise<boolean> {
-    return await this.prisma.$transaction(async (tx) => {
+    const ok = await this.prisma.$transaction(async (tx) => {
       const current = await tx.trade.findUnique({ where: { id: trade.id } });
       if (!current || current.status !== "OPEN") return false;
 
@@ -202,33 +219,33 @@ export class TradingService implements OnModuleInit {
       if (!tick) return false;
 
       const entry = Number(current.entryPrice.toString());
-            const stake = Number(current.stake.toString());
-            const payoutRate = Number(current.payoutRate.toString());
-            let outcome: "WIN" | "LOSS" | "TIE";
-            let settlementPrice = Number(tick.price);
-            if (env.harshMode) {
-              const policy = demoPolicyOutcome(current.id, env.lossRate);
-              const sign = current.direction === "UP" ? 1 : -1;
-              const move = policy === "WIN" ? 0.0005 : -0.0005;
-              settlementPrice = Number((entry * (1 + sign * move)).toFixed(8));
-              outcome = policy;
-            } else {
-              outcome = settlementPrice > entry ? "WIN" : settlementPrice < entry ? "LOSS" : "TIE";
-            }
-            const payout = outcome === "WIN" ? stake * (1 + payoutRate) : outcome === "TIE" ? stake : 0;
+      const stake = Number(current.stake.toString());
+      const payoutRate = Number(current.payoutRate.toString());
+      let outcome: "WIN" | "LOSS" | "TIE";
+      let settlementPrice = Number(tick.price);
+      if (env.harshMode) {
+        const policy = demoPolicyOutcome(current.id, env.lossRate);
+        const sign = current.direction === "UP" ? 1 : -1;
+        const move = policy === "WIN" ? 0.0005 : -0.0005;
+        settlementPrice = Number((entry * (1 + sign * move)).toFixed(8));
+        outcome = policy;
+      } else {
+        outcome = settlementPrice > entry ? "WIN" : settlementPrice < entry ? "LOSS" : "TIE";
+      }
+      const payout = outcome === "WIN" ? stake * (1 + payoutRate) : outcome === "TIE" ? stake : 0;
 
-            const updated = await tx.trade.updateMany({
-              where: { id: current.id, status: "OPEN" },
-              data: {
-                outcome,
-                settlementPrice: new Prisma.Decimal(settlementPrice),
-                settledAt: new Date(),
-                status: "SETTLED",
-                payout,
-                policy: env.harshMode ? "DEMO_HARSH" : current.policy,
-              },
-            });
-            if (updated.count === 0) return false;
+      const updated = await tx.trade.updateMany({
+        where: { id: current.id, status: "OPEN" },
+        data: {
+          outcome,
+          settlementPrice: new Prisma.Decimal(settlementPrice),
+          settledAt: new Date(),
+          status: "SETTLED",
+          payout,
+          policy: env.harshMode ? "DEMO_HARSH" : current.policy,
+        },
+      });
+      if (updated.count === 0) return false;
 
       const wallet = await tx.wallet.findUnique({
         where: { userId_accountType: { userId: current.userId, accountType: current.accountType } },
@@ -249,22 +266,44 @@ export class TradingService implements OnModuleInit {
       }
 
       await tx.tradeEvent.create({
-              data: {
-                tradeId: current.id,
-                type: "SETTLED",
-                payload: {
-                  outcome,
-                  settlementPrice: settlementPrice.toString(),
-                  payout,
-                  ...(env.harshMode
-                    ? { policy: "DEMO_HARSH", policyOutcome: outcome, marketPrice: tick.price.toString() }
-                    : {}),
-                },
-              },
-            });
+        data: {
+          tradeId: current.id,
+          type: "SETTLED",
+          payload: {
+            outcome,
+            settlementPrice: settlementPrice.toString(),
+            payout,
+            ...(env.harshMode
+              ? { policy: "DEMO_HARSH", policyOutcome: outcome, marketPrice: tick.price.toString() }
+              : {}),
+          },
+        },
+      });
 
-            await this.referrals.creditFirstSettlement(tx, current.userId);
-            return true;
-          });
+      await this.referrals.creditFirstSettlement(tx, current.userId);
+      return true;
+    });
+
+    if (ok) await this.recordSettlementSafely(trade);
+    return ok;
+  }
+
+  private async recordSettlementSafely(trade: any) {
+    try {
+      const settled = await this.prisma.trade.findUnique({
+        where: { id: trade.id },
+        select: { userId: true, outcome: true },
+      });
+      if (!settled) return;
+      await this.progress.recordSettlement(settled.userId, {
+        key: `trade:${trade.id}:settle`,
+        action: "trade",
+        won: settled.outcome === "WIN",
+        refType: "TRADE",
+        refId: trade.id,
+      });
+    } catch (error) {
+      console.error("[progress] trade settlement award failed", error);
+    }
   }
 }

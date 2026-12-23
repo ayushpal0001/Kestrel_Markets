@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { Observable } from "rxjs";
 import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService } from "../ledger/ledger.service";
+import { ProgressService } from "../progress/progress.service";
 import { env } from "../config/env";
 import { assertHardModeParams, MIN_CRASH_CASHOUT } from "./hard-mode";
 import {
@@ -55,7 +56,7 @@ interface CrashRoundRow {
 export class CasinoService {
   private readonly sweeper?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService) {
+  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService, private readonly progress: ProgressService) {
     this.sweeper = setInterval(() => void this.settleStaleCrashRounds().catch(() => undefined), 30_000);
   }
 
@@ -154,7 +155,7 @@ export class CasinoService {
     assertHardModeParams(input.game, params, env.harshMode);
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         const lockedSeeds = await tx.$queryRaw<Array<Omit<SeedRow, "id"> & { id: string }>>`
           SELECT id, "serverSeed", "serverSeedHash", "clientSeed", nonce
           FROM "CasinoSeed"
@@ -249,7 +250,9 @@ export class CasinoService {
         const final = await tx.casinoRound.findUnique({ where: { id: round.id } });
         if (!final) throw new BadRequestException("Round not found");
         return this.serializeRound(final, false);
-      });
+      }) as any;
+      await this.recordInstantRoundSafely(userId, result.id, result.won);
+      return result;
     } catch (error) {
       if (error instanceof Error && error.message === "Insufficient funds") throw new BadRequestException("Insufficient funds");
       throw error;
@@ -272,7 +275,7 @@ export class CasinoService {
     assertHardModeParams("CRASH", { autoCashout: input.autoCashout }, env.harshMode);
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         const lockedSeeds = await tx.$queryRaw<Array<Omit<SeedRow, "id"> & { id: string }>>`
           SELECT id, "serverSeed", "serverSeedHash", "clientSeed", nonce
           FROM "CasinoSeed"
@@ -362,7 +365,9 @@ export class CasinoService {
         const final = await tx.casinoRound.findUnique({ where: { id: round.id } });
         if (!final) throw new BadRequestException("Round not found");
         return this.serializeRound(final, false);
-      });
+      }) as any;
+      await this.recordActionSafely(userId, result.id);
+      return result;
     } catch (error) {
       if (error instanceof Error && error.message === "Insufficient funds") throw new BadRequestException("Insufficient funds");
       throw error;
@@ -454,7 +459,7 @@ export class CasinoService {
   }
 
   async settleCrash(userId: string, roundId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const outcome = (await this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<CrashRoundRow[]>`
         SELECT *
         FROM "CasinoRound"
@@ -463,10 +468,15 @@ export class CasinoService {
       `;
       const round = locked[0];
       if (!round) throw new NotFoundException("Round not found");
-      if (round.status === "SETTLED") return this.serializeRound(round, true);
+      if (round.status === "SETTLED") return { round: this.serializeRound(round, true), awarded: false };
       const updated = await this.settleCrashAuto(tx, userId, round);
-      return this.serializeRound(updated, false);
-    });
+      return { round: this.serializeRound(updated, false), awarded: true };
+    }) as any);
+    if (outcome.awarded) {
+      const result = outcome.round.result as { cashOutMultiplier?: number } | null;
+      await this.recordSettlementSafely(userId, roundId, outcome.round.won, Boolean(result?.cashOutMultiplier));
+    }
+    return outcome.round;
   }
 
   /**
@@ -475,7 +485,7 @@ export class CasinoService {
    * and the request is idempotent: a second call returns the settled round.
    */
   async cashoutCrash(userId: string, roundId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const outcome = (await this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<CrashRoundRow[]>`
         SELECT *
         FROM "CasinoRound"
@@ -484,19 +494,19 @@ export class CasinoService {
       `;
       const round = locked[0];
       if (!round) throw new NotFoundException("Round not found");
-      if (round.status === "SETTLED") return this.serializeRound(round, true);
+      if (round.status === "SETTLED") return { round: this.serializeRound(round, true), awarded: false };
 
       const cashOutAt = new Date();
       const elapsed = cashOutAt.getTime() - round.startedAt!.getTime();
       if (elapsed >= crashDurationMs(round.crashPoint!)) {
-        return this.serializeRound(await this.settleCrashAuto(tx, userId, round), false);
+        return { round: this.serializeRound(await this.settleCrashAuto(tx, userId, round), false), awarded: true };
       }
 
       const multiplier = crashMultiplierAt(round.crashPoint!, elapsed);
       if (multiplier >= round.autoCashout!) {
         // The auto target was reached; settle through the normal path so the
         // payout is exactly the target even if the tick had not fired yet.
-        return this.serializeRound(await this.settleCrashAuto(tx, userId, round), false);
+        return { round: this.serializeRound(await this.settleCrashAuto(tx, userId, round), false), awarded: true };
       }
       if (env.harshMode && multiplier < MIN_CRASH_CASHOUT) {
         throw new BadRequestException(
@@ -523,8 +533,49 @@ export class CasinoService {
           cashedOut: true,
         },
       );
-      return this.serializeRound(updated, false);
-    });
+      return { round: this.serializeRound(updated, false), awarded: true };
+    }) as any);
+    if (outcome.awarded) {
+      const result = outcome.round.result as { cashOutMultiplier?: number } | null;
+      await this.recordSettlementSafely(userId, roundId, outcome.round.won, Boolean(result?.cashOutMultiplier));
+    }
+    return outcome.round;
+  }
+
+  private async recordInstantRoundSafely(userId: string, roundId: string, won: boolean) {
+    try {
+      await this.progress.recordInstantRound(userId, { roundId, won });
+    } catch (error) {
+      console.error("[progress] casino instant round award failed", error);
+    }
+  }
+
+  private async recordActionSafely(userId: string, roundId: string) {
+    try {
+      await this.progress.recordAction(userId, {
+        key: `casino:${roundId}:open`,
+        action: "casino",
+        refType: "CASINO_ROUND",
+        refId: roundId,
+      });
+    } catch (error) {
+      console.error("[progress] casino action award failed", error);
+    }
+  }
+
+  private async recordSettlementSafely(userId: string, roundId: string, won: boolean, manualCashout: boolean) {
+    try {
+      await this.progress.recordSettlement(userId, {
+        key: `casino:${roundId}:settle`,
+        action: "casino",
+        won,
+        manualCashout,
+        refType: "CASINO_ROUND",
+        refId: roundId,
+      });
+    } catch (error) {
+      console.error("[progress] casino settlement award failed", error);
+    }
   }
 
   /** Live multiplier ticks for one round. Settles the round at the target or bust. */

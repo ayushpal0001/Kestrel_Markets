@@ -9,6 +9,7 @@ import {
 import { Prisma, $Enums } from "@prisma/client";
 import { LedgerService } from "../ledger/ledger.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { ProgressService } from "../progress/progress.service";
 import {
   cashOutQuote,
   productOdds,
@@ -313,6 +314,7 @@ export class SportsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
+    private readonly progress: ProgressService,
   ) {}
 
   onModuleInit(): void {
@@ -536,7 +538,7 @@ export class SportsService implements OnModuleInit, OnModuleDestroy {
     if (centsOf(wallet.balance) < stakeCents) throw new BadRequestException("Insufficient funds");
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         const lockedWallet = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
           SELECT id, balance FROM "Wallet" WHERE id = ${wallet.id} FOR UPDATE
         `;
@@ -583,6 +585,8 @@ export class SportsService implements OnModuleInit, OnModuleDestroy {
         const finalBet = await tx.sportsBet.findUnique({ where: { id: bet.id }, include: betInclude });
         return serializeBet(finalBet!);
       });
+      await this.recordActionSafely(userId, result.id);
+      return result;
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
       throw error;
@@ -746,7 +750,7 @@ export class SportsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async settleBet(betId: string): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
+    const ok = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>`
         SELECT id, status FROM "SportsBet" WHERE id = ${betId} FOR UPDATE
       `;
@@ -851,5 +855,39 @@ export class SportsService implements OnModuleInit, OnModuleDestroy {
 
       return true;
     });
+    if (ok) await this.recordSettlementSafely(betId);
+    return ok;
+  }
+
+  private async recordActionSafely(userId: string, betId: string) {
+    try {
+      await this.progress.recordAction(userId, {
+        key: `sports:${betId}:open`,
+        action: "sports",
+        refType: "SPORTS_BET",
+        refId: betId,
+      });
+    } catch (error) {
+      console.error("[progress] sports action award failed", error);
+    }
+  }
+
+  private async recordSettlementSafely(betId: string) {
+    try {
+      const bet = await this.prisma.sportsBet.findUnique({
+        where: { id: betId },
+        select: { userId: true, result: true },
+      });
+      if (!bet || bet.result === "PENDING") return;
+      await this.progress.recordSettlement(bet.userId, {
+        key: `sports:${betId}:settle`,
+        action: "sports",
+        won: bet.result === "WON",
+        refType: "SPORTS_BET",
+        refId: betId,
+      });
+    } catch (error) {
+      console.error("[progress] sports settlement award failed", error);
+    }
   }
 }

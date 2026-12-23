@@ -40,6 +40,13 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - 30s in-process sweeper settles RUNNING rounds whose duration has elapsed (orphans when no client is watching).
 - `POST /casino/rounds` with `game: "CRASH"` returns 400; use the live endpoint.
 
+## Progress (2026-12-23)
+- `GET /progress/me` -> `{ level, xp, xpForNext, xpProgress, levelPercent, streakDays, today, checkedInToday, totals, achievements[], dailyGoals[], recent[] }`. `totals` tracks trades settled/won, casino rounds/wins, manual cash-outs, sports bets/wins, check-ins and days rewarded. Achievements expose `title/description/metric/target/xp/progress/unlocked`; daily goals expose the same plus `claimed`; `recent` is the last XP events (`key`, `xp`, `kind`, `createdAt`).
+- `POST /progress/check-in` (body ignored) -> 201 with the same payload. Idempotent per local date: a repeat returns the current progress without a second award. Awards 5 XP and increments the streak/daily check-ins.
+- Awards are tied to settlements, not placement: 10 XP per settled trade/casino round/sports bet, +5 XP for a win, +5 XP for a manual Crash cash-out, achievement bonuses (50-500), 50 XP per claimed daily goal, and 5 XP per check-in. Opening a trade/round/bet earns 0 XP. All awards are non-blocking: a progress failure logs and leaves the business transaction/result intact.
+- `ProgressEvent.key` is unique per `(userId, key)`; check-in/achievement/daily-goal keys are scoped to the user, so one user's check-in or unlock cannot block another. Trade/round/bet keys include their own IDs.
+- Schema: `UserProgress` (xp/level/streak/counters), `ProgressEvent` (per-user unique key), `DailyActivity` (per-day per-metric counters). Migrations `20261223053737_add_progress`, `20261223060000_progress_event_keys`, `20261223061000_progress_event_key_index`.
+
 ## Sportsbook (Phase 4)
 - `GET /sports?sport=&status=&query=&limit=` -> `{ events, sports }`; status accepts `upcoming`, `live`, `finished` or `all`
 - `GET /sports/events/:id`

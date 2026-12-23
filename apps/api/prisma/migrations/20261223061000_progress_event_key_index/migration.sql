@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS "ProgressEvent_key_key";

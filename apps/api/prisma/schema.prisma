@@ -265,6 +265,11 @@ model User {
   tournamentParticipants  TournamentParticipant[]
   oauthAccounts           OAuthAccount[]
   auditLogs               AuditLog[]              @relation("AuditActor")
+  progress                UserProgress?
+  dailyActivities         DailyActivity[]
+  achievements            UserAchievement[]
+  dailyGoalRewards        DailyGoalReward[]
+  progressEvents          ProgressEvent[]
 
   @@index([status])
   @@index([createdAt])
@@ -1177,4 +1182,85 @@ model SportsBetSelection {
 
   @@unique([betId, selectionId])
   @@index([betId])
+}
+
+model UserProgress {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  xp              Int      @default(0)
+  level           Int      @default(1)
+  streakDays      Int      @default(0)
+  lastActiveDay   String?
+  tradesSettled   Int      @default(0)
+  tradesWon       Int      @default(0)
+  casinoRounds    Int      @default(0)
+  casinoWins      Int      @default(0)
+  manualCashouts  Int      @default(0)
+  sportsBets      Int      @default(0)
+  sportsWins      Int      @default(0)
+  checkIns        Int      @default(0)
+  daysRewarded    Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model DailyActivity {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day            String
+  tradesOpened   Int      @default(0)
+  tradesWon      Int      @default(0)
+  casinoRounds   Int      @default(0)
+  casinoWins     Int      @default(0)
+  manualCashouts Int      @default(0)
+  sportsBets     Int      @default(0)
+  sportsWins     Int      @default(0)
+  checkIns       Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, day])
+  @@index([userId, day])
+}
+
+model UserAchievement {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId  String
+  progress       Int       @default(0)
+  unlockedAt     DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+model DailyGoalReward {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day        String
+  goalId     String
+  xp         Int
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, day, goalId])
+  @@index([userId, day])
+}
+
+model ProgressEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  xp        Int
+  kind      String
+  refType   String?
+  refId     String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
 }

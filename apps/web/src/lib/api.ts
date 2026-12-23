@@ -16,6 +16,7 @@ import type {
     User,
     WalletLedgerEntry,
   } from "./types";
+  import type { Progress } from "./progress";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -157,6 +158,11 @@ export const authApi = {
   walletLedger: (limit = 20) => apiFetch<WalletLedgerEntry[]>(`/users/me/wallet-ledger?limit=${limit}`),
   ledger: (limit = 20) => apiFetch<LedgerEntry[]>(`/users/me/ledger?limit=${limit}`),
   trades: (limit = 20) => apiFetch<Trade[]>(`/users/me/trades?limit=${limit}`),
+};
+
+export const progressApi = {
+  me: () => apiFetch<Progress>("/progress/me"),
+  checkIn: () => apiFetch<Progress>("/progress/check-in", { method: "POST", body: JSON.stringify({}) }),
 };
 
 export const referralApi = {

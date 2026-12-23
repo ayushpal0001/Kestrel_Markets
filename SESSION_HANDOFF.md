@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-22.
+Read this first if resuming. Last updated: 2026-12-23.
 
 ## What this project is
 
@@ -29,6 +29,17 @@ Status: built, tested and verified over HTTP plus a real browser. Commit `bec017
 - Web: `/en/casino/crash` has a Cash out button while a round is running (disabled in hard mode below 3.30x with a hint), aborts the SSE stream, applies the final round, refreshes balance/history/fair, and shows "Cashed out at Xx · won $Y".
 - Verified: API 37/37 vitest, API build, web build; `e2e-crash-live.ts` 46/46 (manual cash-out above the floor, payout = floor(stake × multiplier), crash point/curve recomputation, one stake + one win journal, repeat cash-out idempotent, hard-mode 400 below 3.30x). Browser: rounds busted below 3.30x with the button disabled, then a $10 round cashed at 3.43x for $34.30 with the balance reconciled; "Verify round" returns the success state for the manual cash-out.
 - Known gaps: same as live Crash (no manual early cash-out in the legacy one-shot CRASH path, no live bets feed/slots/live-table seam, single-instance sweeper, a running round is not rehydrated on a full reload).
+
+## Momentum progression (2026-12-23)
+
+Status: built, migrated, tested and verified over HTTP plus a real browser. Commit to be recorded on push.
+
+- Schema: `UserProgress` (xp, level, streakDays, lastActiveDay, counters for trades/casino/sports/manual cash-outs/check-ins/days rewarded), `ProgressEvent` (per-user unique `key`, xp, kind, optional refType/refId), `DailyActivity` (per-user/per-day metric counters). Migrations `20261223053737_add_progress`, `20261223060000_progress_event_keys`, `20261223061000_progress_event_key_index`. The initial single-column `ProgressEvent.key` unique constraint was replaced by a composite `(userId, key)` unique; a leftover unique index on `key` was dropped in a follow-up migration.
+- API: `GET /progress/me` and `POST /progress/check-in` in `apps/api/src/progress/` (ProgressModule wired into trading/casino/sports modules). Trading settlement, casino instant/crash settlement and manual cash-out, and sports settlement award through non-blocking `record*Safely` wrappers; placements award 0 XP. Awards: 10 XP per settlement, +5 win, +5 manual cash-out, 50-500 per achievement, 50 per claimed daily goal, 5 per check-in. `addXp` persists xp and derived level in one write; check-in/achievement/daily-goal keys are scoped per user. `e2e-progress.ts` covers check-in idempotency, two trades/trade-day, instant DICE, live Crash, a sports bet (event finished via Prisma for the test), first-trade/first-casino/first-sports/all-products, the level/XP curve, and replay safety for all three products: 36/36.
+- Web: `ProgressProvider` fetches/refreshes `/progress/me` on auth change, every 20s, on focus/visibility; `ProgressWidget` shows Lvl/XP/streak in the header (xl+); `/en/progress` and `/ar/progress` render the hero, daily challenge, 14 achievements, lifetime stats, recent feed and check-in action. Added Momentum to the command palette and mobile menu. Web production build passes.
+- Verified: API e2e 36/36; ledger e2e and referral e2e 23/23 pass; web build; browser logged in, the page renders all sections, check-in produced +5 XP / 1-day streak / "Checked in today" and the header widget showed L1 / XP 5/100 at desktop width.
+- Known gaps: the manual Cash-out progress increment (`manualCashouts`, `cashout-5`) is wired but not observed in a runtime check — 12 fresh Crash rounds all busted before the 3.30x hard-mode floor, and the earlier diagnostic DB query hung and was stopped; the manual cash-out endpoint itself was verified in the prior session. The e2e finishes a sports event through Prisma (test-only). No leaderboards, push/notification hooks or admin progress tooling yet. Hosting is still deferred and nothing is deployed.
+- Remaining real-money work and deployment blockers are unchanged (see below).
 
 ## Phase 2 prediction markets (2026-12-19)
 
