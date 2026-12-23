@@ -29,6 +29,7 @@ export function CrashGame() {
   const [status, setStatus] = useState<"idle" | "running" | "settled">("idle");
   const [multiplier, setMultiplier] = useState(1);
   const [placing, setPlacing] = useState(false);
+  const [cashing, setCashing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [verification, setVerification] = useState<Verification>(null);
@@ -221,6 +222,21 @@ export function CrashGame() {
     }
   };
 
+  const cashOut = async () => {
+    if (status !== "running" || !round) return;
+    setCashing(true);
+    setError("");
+    try {
+      const settled = await apiFetch<CasinoRound>(`/casino/crash/${round.id}/cashout`, { method: "POST" });
+      streamRef.current?.abort();
+      await applyFinal(settled);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not cash out.");
+    } finally {
+      setCashing(false);
+    }
+  };
+
   const selectedRound = useMemo(
     () => history.find((row) => row.id === selectedId) ?? round,
     [history, round, selectedId],
@@ -246,6 +262,8 @@ export function CrashGame() {
         multiplier: selectedRound.multiplier,
         payout: selectedRound.payout,
         bet: selectedRound.bet,
+        result: selectedRound.result,
+        startedAt: selectedRound.startedAt,
       });
       setVerification({
         valid: result.valid,
@@ -278,7 +296,7 @@ export function CrashGame() {
           <h1 className="mt-1 text-2xl font-semibold text-ink">Crash</h1>
           <p className="mt-1 max-w-xl text-sm text-muted">
             Place a bet, set an auto cash-out and watch the multiplier. The server cashes you out at your target or
-            the round busts first. Every round is provable from its seed.
+            when you press Cash out; the round busts first. Every round is provable from its seed.
           </p>
         </div>
         <div className="flex items-center gap-4 text-sm">
@@ -449,11 +467,28 @@ export function CrashGame() {
                 >
                   {status === "running" ? "Round running…" : placing ? "Starting…" : `Place ${money(amount)} bet`}
                 </button>
+                {status === "running" && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={cashing || (hardMode && multiplier < HARD_MIN_CASHOUT - 1e-9)}
+                      onClick={() => void cashOut()}
+                      className="mt-2 w-full rounded-xl border border-up/40 bg-up/10 px-4 py-3 text-sm font-semibold text-up transition-opacity disabled:opacity-50"
+                    >
+                      {cashing ? "Cashing out…" : `Cash out at ${multiplier.toFixed(2)}x`}
+                    </button>
+                    {hardMode && multiplier < HARD_MIN_CASHOUT - 1e-9 && (
+                      <p className="mt-1 text-[11px] text-muted">
+                        Hard mode: cash out at {HARD_MIN_CASHOUT.toFixed(2)}x or higher.
+                      </p>
+                    )}
+                  </>
+                )}
                 {error && <p className="mt-2 text-xs text-down">{error}</p>}
                 {notice && <p className="mt-2 text-xs text-up">{notice}</p>}
                 <p className="mt-3 text-[11px] leading-relaxed text-muted">
-                  Simulation mode. The server settles at your auto cash-out or at the bust point, then reveals the
-                  server seed so the round can be recomputed.
+                  Simulation mode. The server settles at your auto cash-out, your manual Cash out, or the bust point, then
+                  reveals the server seed so the round can be recomputed.
                 </p>
               </div>
             </aside>

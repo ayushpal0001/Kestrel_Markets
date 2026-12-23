@@ -35,7 +35,8 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - `POST /providers/:provider/launch`, `POST /providers/:provider/round` (adapter seam)
 - `POST /casino/crash` with `{ bet, autoCashout, clientSeed?, idempotencyKey }` starts a RUNNING round and debits the stake. Response withholds `serverSeed`/`crashPoint`; the nonce is incremented.
 - `GET /casino/crash/:id` returns a RUNNING tick (current multiplier, still no seed) or the SETTLED round (seed revealed). If the round's duration has elapsed it settles lazily.
-- `GET /casino/crash/:id/stream` (SSE) sends ~100ms ticks and then the SETTLED round. The server settles at the auto cash-out or at the bust point; concurrent streams settle once via a row lock.
+- `GET /casino/crash/:id/stream` (SSE) sends ~100ms ticks and then the SETTLED round. The server settles at the auto cash-out, a manual cash-out, or the bust point; concurrent streams settle once via a row lock.
+- `POST /casino/crash/:id/cashout` cash-out a RUNNING round at the current public multiplier (owner-only, idempotent). Pays `floor(bet × multiplier)` and records `result.status = "cashed"` with `cashOutMultiplier`/`cashOutAt`; if the round already busted or the auto target was reached, the normal deterministic settlement runs instead. A repeat returns the settled round with no second journal or wallet movement. Demo hard mode requires 3.30x or better (400 below that).
 - 30s in-process sweeper settles RUNNING rounds whose duration has elapsed (orphans when no client is watching).
 - `POST /casino/rounds` with `game: "CRASH"` returns 400; use the live endpoint.
 

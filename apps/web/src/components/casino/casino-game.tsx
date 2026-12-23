@@ -18,7 +18,7 @@ const META: Record<CasinoGameId, { label: string; rtp: number; edge: string; blu
   LIMBO: { label: "Limbo", rtp: 0.99, edge: "1%", blurb: "Pick a multiplier. You win if the roll reaches it." },
   MINES: { label: "Mines", rtp: 0.98, edge: "2%", blurb: "Clear cells on a 5x5 grid while avoiding 3-15 mines." },
   PLINKO: { label: "Plinko", rtp: 0.9734, edge: "2.66%", blurb: "Drop a ball down an 8-row board and collect the bucket multiplier." },
-  CRASH: { label: "Crash", rtp: 0.99, edge: "1%", blurb: "Set an auto cash-out. The round busts before it if the crash point is lower." },
+  CRASH: { label: "Crash", rtp: 0.99, edge: "1%", blurb: "Set an auto cash-out or cash out manually. The round busts before either if the crash point is lower." },
 };
 
 const DEFAULT_PARAMS: Record<CasinoGameId, GameParams> = {

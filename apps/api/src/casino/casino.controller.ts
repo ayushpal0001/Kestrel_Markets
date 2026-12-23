@@ -41,6 +41,11 @@ export class CasinoController {
     return this.casino.startCrash(userId, body);
   }
 
+  @Post("crash/:id/cashout")
+  cashOut(@CurrentUser("id") userId: string, @Param("id") id: string) {
+    return this.casino.cashoutCrash(userId, id);
+  }
+
   @Get("crash/:id")
   getCrash(@CurrentUser("id") userId: string, @Param("id") id: string) {
     return this.casino.getCrash(userId, id);

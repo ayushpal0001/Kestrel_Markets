@@ -158,6 +158,19 @@ function floors(value: number, decimals = 2): number {
   return Math.floor(value * factor) / factor;
 }
 
+/** Round duration for a crash point: 5-45s, with a linear multiplier curve. */
+export function crashDurationMs(crashPoint: number): number {
+  const seconds = Math.min(45, Math.max(5, 5 + 4 * Math.log2(Math.max(crashPoint, 1.01))));
+  return seconds * 1000;
+}
+
+/** Multiplier on the public curve at an elapsed time, floored to cents. */
+export function crashMultiplierAt(crashPoint: number, elapsedMs: number): number {
+  const duration = crashDurationMs(crashPoint);
+  const ratio = Math.min(Math.max(elapsedMs / duration, 0), 1);
+  return Math.floor((1 + (crashPoint - 1) * ratio) * 100) / 100;
+}
+
 export function playRound(
   game: GameId,
   params: GameParams,

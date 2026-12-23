@@ -4,9 +4,11 @@ import { Observable } from "rxjs";
 import { PrismaService } from "../prisma/prisma.service";
 import { LedgerService } from "../ledger/ledger.service";
 import { env } from "../config/env";
-import { assertHardModeParams } from "./hard-mode";
+import { assertHardModeParams, MIN_CRASH_CASHOUT } from "./hard-mode";
 import {
   GAMES,
+  crashDurationMs,
+  crashMultiplierAt,
   generateServerSeed,
   hashServerSeed,
   playRound,
@@ -18,12 +20,6 @@ import {
 } from "./fair";
 
 const DEMO = "DEMO" as const;
-
-function crashDurationMs(crashPoint: number): number {
-  // Keep short busts snappy and long climbs readable, capped for UX.
-  const seconds = Math.min(45, Math.max(5, 5 + 4 * Math.log2(Math.max(crashPoint, 1.01))));
-  return seconds * 1000;
-}
 
 interface SeedRow {
   id: string;
@@ -387,6 +383,76 @@ export class CasinoService {
     return this.serializeRound(round, false);
   }
 
+  private async settleCrashRow(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    round: CrashRoundRow,
+    payoutCents: number,
+    won: boolean,
+    multiplier: number,
+    result: Prisma.InputJsonValue,
+  ) {
+    const updated = await tx.casinoRound.update({
+      where: { id: round.id },
+      data: {
+        status: "SETTLED",
+        settledAt: new Date(),
+        won,
+        payoutCents,
+        multiplier,
+        result,
+      },
+    });
+
+    if (payoutCents > 0) {
+      const lockedWallets = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
+        SELECT id, balance FROM "Wallet"
+        WHERE "userId" = ${userId} AND "accountType" = ${DEMO}::"AccountType"
+        FOR UPDATE
+      `;
+      if (lockedWallets.length === 0) throw new BadRequestException("Wallet not found");
+      const balanceCents = Math.round(Number(lockedWallets[0].balance) * 100);
+      await tx.wallet.update({
+        where: { id: lockedWallets[0].id },
+        data: { balance: new Prisma.Decimal(balanceCents + payoutCents).div(100) },
+      });
+      await this.ledger.postJournal(tx, {
+        userId,
+        currency: "USD",
+        type: "CASINO_WIN",
+        memo: "Casino win Crash",
+        amountMicros: BigInt(payoutCents) * 10_000n,
+        refType: "CASINO_ROUND",
+        refId: round.id,
+        idempotencyKey: `${round.id}:win`,
+      });
+    }
+
+    return updated;
+  }
+
+  /** Settle a RUNNING round with its deterministic auto cash-out / bust result. */
+  private async settleCrashAuto(tx: Prisma.TransactionClient, userId: string, round: CrashRoundRow) {
+    const derivation = playRound(
+      "CRASH",
+      { autoCashout: round.autoCashout! },
+      round.serverSeed,
+      round.clientSeed,
+      round.nonce,
+    );
+    const payout = settleStake(round.betCents, derivation.outcome);
+    const detail = derivation.outcome.detail as Record<string, unknown>;
+    return this.settleCrashRow(
+      tx,
+      userId,
+      round,
+      payout,
+      derivation.outcome.win,
+      derivation.outcome.multiplier,
+      { ...detail, status: derivation.outcome.win ? "cashed" : "busted" },
+    );
+  }
+
   async settleCrash(userId: string, roundId: string) {
     return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<CrashRoundRow[]>`
@@ -398,52 +464,65 @@ export class CasinoService {
       const round = locked[0];
       if (!round) throw new NotFoundException("Round not found");
       if (round.status === "SETTLED") return this.serializeRound(round, true);
+      const updated = await this.settleCrashAuto(tx, userId, round);
+      return this.serializeRound(updated, false);
+    });
+  }
 
-      const derivation = playRound(
-        "CRASH",
-        { autoCashout: round.autoCashout! },
-        round.serverSeed,
-        round.clientSeed,
-        round.nonce,
-      );
-      const payout = settleStake(round.betCents, derivation.outcome);
-      const detail = derivation.outcome.detail as Record<string, unknown>;
-      const updated = await tx.casinoRound.update({
-        where: { id: round.id },
-        data: {
-          status: "SETTLED",
-          settledAt: new Date(),
-          won: derivation.outcome.win,
-          payoutCents: payout,
-          multiplier: derivation.outcome.multiplier,
-          result: { ...detail, status: derivation.outcome.win ? "cashed" : "busted" },
-        },
-      });
+  /**
+   * Cash a RUNNING round out at the current public multiplier. The payout is
+   * floored at the client-visible tick, the seed/crash point stays committed,
+   * and the request is idempotent: a second call returns the settled round.
+   */
+  async cashoutCrash(userId: string, roundId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<CrashRoundRow[]>`
+        SELECT *
+        FROM "CasinoRound"
+        WHERE id = ${roundId} AND "userId" = ${userId}
+        FOR UPDATE
+      `;
+      const round = locked[0];
+      if (!round) throw new NotFoundException("Round not found");
+      if (round.status === "SETTLED") return this.serializeRound(round, true);
 
-      if (payout > 0) {
-        const lockedWallets = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
-          SELECT id, balance FROM "Wallet"
-          WHERE "userId" = ${userId} AND "accountType" = ${DEMO}::"AccountType"
-          FOR UPDATE
-        `;
-        if (lockedWallets.length === 0) throw new BadRequestException("Wallet not found");
-        const balanceCents = Math.round(Number(lockedWallets[0].balance) * 100);
-        await tx.wallet.update({
-          where: { id: lockedWallets[0].id },
-          data: { balance: new Prisma.Decimal(balanceCents + payout).div(100) },
-        });
-        await this.ledger.postJournal(tx, {
-          userId,
-          currency: "USD",
-          type: "CASINO_WIN",
-          memo: "Casino win Crash",
-          amountMicros: BigInt(payout) * 10_000n,
-          refType: "CASINO_ROUND",
-          refId: round.id,
-          idempotencyKey: `${round.id}:win`,
-        });
+      const cashOutAt = new Date();
+      const elapsed = cashOutAt.getTime() - round.startedAt!.getTime();
+      if (elapsed >= crashDurationMs(round.crashPoint!)) {
+        return this.serializeRound(await this.settleCrashAuto(tx, userId, round), false);
       }
 
+      const multiplier = crashMultiplierAt(round.crashPoint!, elapsed);
+      if (multiplier >= round.autoCashout!) {
+        // The auto target was reached; settle through the normal path so the
+        // payout is exactly the target even if the tick had not fired yet.
+        return this.serializeRound(await this.settleCrashAuto(tx, userId, round), false);
+      }
+      if (env.harshMode && multiplier < MIN_CRASH_CASHOUT) {
+        throw new BadRequestException(
+          `Demo hard mode: manual cash-out must be at least ${MIN_CRASH_CASHOUT.toFixed(2)}x.`,
+        );
+      }
+      if (multiplier < 1.01) {
+        throw new BadRequestException("Wait for the multiplier to move above 1.00x before cashing out.");
+      }
+
+      const updated = await this.settleCrashRow(
+        tx,
+        userId,
+        round,
+        Math.floor(round.betCents * multiplier),
+        true,
+        multiplier,
+        {
+          status: "cashed",
+          crashPoint: round.crashPoint,
+          autoCashout: round.autoCashout,
+          cashOutMultiplier: multiplier,
+          cashOutAt: cashOutAt.toISOString(),
+          cashedOut: true,
+        },
+      );
       return this.serializeRound(updated, false);
     });
   }

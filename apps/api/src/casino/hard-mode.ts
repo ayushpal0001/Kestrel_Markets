@@ -11,7 +11,7 @@ import type { GameId, GameParams } from "./fair";
  */
 const MAX_WIN_CHANCE = 30;
 const MIN_LIMBO_TARGET = 99 / MAX_WIN_CHANCE; // 3.3
-const MIN_CRASH_CASHOUT = 99 / MAX_WIN_CHANCE; // 3.3
+export const MIN_CRASH_CASHOUT = 99 / MAX_WIN_CHANCE; // 3.3
 const MINES_MAX_WIN_CHANCE = 0.296; // 8 mines / 3 picks = 29.57%
 
 function combination(n: number, k: number): number {

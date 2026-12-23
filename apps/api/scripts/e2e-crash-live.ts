@@ -47,6 +47,10 @@ function crashPoint(serverSeed: string, clientSeed: string, nonce: number) {
   return Math.min(10_000, Math.floor((0.99 / u) * 100) / 100);
 }
 
+function crashDurationMs(crashPoint: number) {
+  return Math.min(45, Math.max(5, 5 + 4 * Math.log2(Math.max(crashPoint, 1.01)))) * 1000;
+}
+
 async function streamRound(id: string, timeoutMs: number) {
   const events: any[] = [];
   const controller = new AbortController();
@@ -132,7 +136,7 @@ const main = async () => {
   await new Promise((r) => setTimeout(r, 1500));
   const polled = await req("GET", `/casino/crash/${live.id}`);
   check(polled.status === 200 && polled.data?.status === "RUNNING", "live round is readable");
-  check(typeof polled.data?.multiplier === "number" && polled.data.multiplier > 1, "live read returns a tick multiplier");
+  check(typeof polled.data?.multiplier === "number" && polled.data.multiplier >= 1, "live read returns a tick multiplier");
   check(polled.data?.serverSeed === "" && polled.data?.crashPoint === null, "live read hides the seed and crash point");
 
   // Two independent streams on the same round must settle it once.
@@ -185,6 +189,95 @@ const main = async () => {
     check(bustFinal.won === (bustFinal.crashPoint >= bustFinal.autoCashout), "second win flag matches");
     check(Math.abs((await wallet()) - (Number(after) - 10 + (bustFinal.won ? Number(bustFinal.payout) : 0))) < 0.01, "second round settles the wallet");
   }
+
+  // Manual cash-out: play rounds with a far-away auto target, wait for the
+  // multiplier to clear the hard-mode floor, then cash out before the bust.
+  let manual: any = null;
+  let manualBefore = 0;
+  for (let attempt = 0; attempt < 40 && !manual; attempt += 1) {
+    const candidateBefore = await wallet();
+    const candidate = await req("POST", "/casino/crash", {
+      bet: 10,
+      autoCashout: 1000,
+      idempotencyKey: `crash-manual-${stamp}-${attempt}`,
+    });
+    if (!(candidate.status === 200 || candidate.status === 201)) continue;
+    const id = candidate.data.id;
+    let tick: any = null;
+    for (let i = 0; i < 600; i += 1) {
+      await new Promise((r) => setTimeout(r, 100));
+      const current = await req("GET", `/casino/crash/${id}`);
+      if (current.status !== 200) continue;
+      tick = current.data;
+      if (tick.status === "SETTLED") break; // busted before 3.30x; try another round
+      if (tick.multiplier >= 3.3) break;
+    }
+    if (!tick || tick.status === "SETTLED") continue;
+    const cash = await req("POST", `/casino/crash/${id}/cashout`);
+    if ((cash.status === 200 || cash.status === 201) && cash.data?.status === "SETTLED" && cash.data?.won) {
+      manual = cash.data;
+      manualBefore = candidateBefore;
+    }
+  }
+  check(Boolean(manual), "manual cash-out settles a round above the hard-mode floor");
+  if (manual) {
+    check(manual.autoCashout === 1000, "manual round kept its auto target");
+    check(manual.result?.status === "cashed", "manual round records a cashed result");
+    check(Math.abs(Number(manual.result.cashOutMultiplier) - manual.multiplier) < 1e-9, "result carries the cash-out multiplier");
+    check(typeof manual.result.cashOutAt === "string", "result carries the cash-out time");
+    check(manual.crashPoint >= manual.multiplier - 1e-9, "crash point is above the cash-out multiplier");
+    const expectedPayoutCents = Math.floor(1000 * manual.multiplier);
+    check(
+      Math.round(manual.payout * 100) === expectedPayoutCents,
+      `manual payout = floor(stake × multiplier) (${manual.payout} vs ${expectedPayoutCents / 100})`,
+    );
+    const expectedCrash = crashPoint(manual.serverSeed, manual.clientSeed, manual.nonce);
+    check(Math.abs(expectedCrash - manual.crashPoint) < 0.001, "manual crash point recomputes from the seed");
+    const elapsed = Date.parse(manual.result.cashOutAt) - Date.parse(manual.startedAt);
+    const curve = Math.floor((1 + (manual.crashPoint - 1) * Math.min(elapsed / crashDurationMs(manual.crashPoint), 1)) * 100) / 100;
+    check(Math.abs(curve - manual.multiplier) < 1e-9, "cash-out multiplier matches the curve at cashOutAt");
+    const afterManual = await wallet();
+    check(
+      Math.abs(Number(afterManual) - (Number(manualBefore) - 10 + Number(manual.payout))) < 0.01,
+      "manual cash-out settles the wallet once",
+    );
+    const manualEntries = await ledger();
+    const manualWins = manualEntries.filter((e) => e.refType === "CASINO_ROUND" && e.refId === manual.id && e.type === "CASINO_WIN");
+    const manualStakes = manualEntries.filter((e) => e.refType === "CASINO_ROUND" && e.refId === manual.id && e.type === "CASINO_STAKE");
+    check(manualStakes.length === 1, "manual round has one stake journal");
+    check(manualWins.length === 1, "manual round has one win journal");
+
+    // Repeating the cash-out returns the settled round without moving money.
+    const replayCash = await req("POST", `/casino/crash/${manual.id}/cashout`);
+    check(
+      (replayCash.status === 200 || replayCash.status === 201) &&
+        replayCash.data?.id === manual.id &&
+        replayCash.data?.status === "SETTLED",
+      "repeat cash-out returns the settled round",
+    );
+    check(Math.abs((await wallet()) - Number(afterManual)) < 0.01, "repeat cash-out does not move the wallet");
+    check(
+      (await ledger()).filter((e) => e.refType === "CASINO_ROUND" && e.refId === manual.id && e.type === "CASINO_WIN").length === 1,
+      "repeat cash-out writes no second win journal",
+    );
+  }
+
+  // Hard mode rejects a manual cash-out below 3.30x.
+  let rejectedBelowFloor = false;
+  for (let attempt = 0; attempt < 50 && !rejectedBelowFloor; attempt += 1) {
+    const guarded = await req("POST", "/casino/crash", {
+      bet: 10,
+      autoCashout: 1000,
+      idempotencyKey: `crash-guard-cash-${stamp}-${attempt}`,
+    });
+    if (!(guarded.status === 200 || guarded.status === 201)) continue;
+    await new Promise((r) => setTimeout(r, 250));
+    const tick = await req("GET", `/casino/crash/${guarded.data.id}`);
+    if (tick.status !== 200 || tick.data?.status !== "RUNNING" || (tick.data?.multiplier ?? 0) >= 3.3) continue;
+    const refused = await req("POST", `/casino/crash/${guarded.data.id}/cashout`);
+    if (refused.status === 400 && /hard mode/i.test(JSON.stringify(refused.data))) rejectedBelowFloor = true;
+  }
+  check(rejectedBelowFloor, "hard mode rejects a manual cash-out below 3.30x");
 
   console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed`);
   if (process.exitCode) process.exitCode = 1;

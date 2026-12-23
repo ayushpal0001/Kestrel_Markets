@@ -185,7 +185,7 @@ Verified example: three demo trades settled (two $5 wins, one $10 win) with payo
 - Redis/BullMQ and Socket.IO are not wired yet; settlement uses an in-process sweeper, and the terminal polls. This is fine for single-instance demo deployment, not multi-instance scale.
 - Admin back office, KYC upload/review, sandbox cashier/deposit/withdrawal endpoints, tournament/leaderboard APIs and affiliate commission payouts are not implemented yet (some informational pages exist; the demo referral dashboard is implemented).
 - E2E checks live in `apps/api/scripts` (`e2e-ledger.ts`, `e2e-referral.ts`) and were run over HTTP plus a real browser; there is no Playwright suite yet.
-- Casino: Crash resolves instantly (there is no ticking multiplier stream yet), Plinko is fixed at an 8-row board, and auto-bet, the live bets feed, slots and live tables are not built. The lobby only advertises the five shipped games.
+- Casino: Crash is live with an SSE tick stream and server-side settlement; the player can auto cash-out or cash out manually at the current multiplier, and the round busts first. Plinko is fixed at an 8-row board, and auto-bet, the live bets feed, slots and live tables are not built. The lobby only advertises the five shipped games.
 - Casino and market bets are posted as double-entry journals and appear in `/users/me/wallet-ledger`; the casino UI also exposes `GET /casino/history` for round-level detail.
 - Sportsbook: 153 fixtures, no live bet feed, no admin back-office UI, no partial cash-out, no accumulator correlation rules, and results are simulated by the sweeper or entered by an admin; the web UI shows decimal odds only.
 - Rate limiting, WAF, encrypted PII at rest and a full OWASP review are still to be completed.

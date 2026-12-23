@@ -196,7 +196,22 @@ function deriveFromHash(
 }
 
 export function payoutFor(bet: number, multiplier: number): number {
-  return multiplier > 0 ? Math.floor(bet * multiplier) : 0;
+  if (multiplier <= 0) return 0;
+  // The server floors the payout in cents; doing the same here avoids a
+  // floating-point product like 10 * 3.43 = 34.2999... flooring to 34.29.
+  return Math.floor(Math.round(bet * 100) * multiplier) / 100;
+}
+
+/** Same curve as the API: 5-45s, linear from 1.00x to the crash point. */
+export function crashDurationMs(crashPoint: number): number {
+  const seconds = Math.min(45, Math.max(5, 5 + 4 * Math.log2(Math.max(crashPoint, 1.01))));
+  return seconds * 1000;
+}
+
+export function crashMultiplierAt(crashPoint: number, elapsedMs: number): number {
+  const duration = crashDurationMs(crashPoint);
+  const ratio = Math.min(Math.max(elapsedMs / duration, 0), 1);
+  return Math.floor((1 + (crashPoint - 1) * ratio) * 100) / 100;
 }
 
 export interface Verification {
@@ -217,18 +232,43 @@ export async function verifyRound(round: {
   multiplier: number;
   payout: number;
   bet: number;
+  result?: Record<string, unknown>;
+  startedAt?: string | null;
 }): Promise<Verification> {
+  const result = round.result ?? {};
+  // A manual cash-out settles at the live multiplier, not at the auto target.
+  // Verify that multiplier against the public curve at the recorded time and
+  // check the round had not busted before it.
+  const manualCashout =
+    result.status === "cashed" && typeof result.cashOutMultiplier === "number";
+  const params: GameParams = manualCashout
+    ? { autoCashout: Number(result.cashOutMultiplier) }
+    : round.params;
   const [outcome, seedHash] = await Promise.all([
-    deriveRound(round.game, round.params, round.serverSeed, round.clientSeed, round.nonce),
+    deriveRound(round.game, params, round.serverSeed, round.clientSeed, round.nonce),
     sha256Hex(round.serverSeed),
   ]);
   const expectedPayout = payoutFor(round.bet, outcome.multiplier);
+  let valid =
+    seedHash === round.serverSeedHash &&
+    outcome.win === round.won &&
+    Math.abs(outcome.multiplier - round.multiplier) < 1e-9 &&
+    Math.abs(expectedPayout - round.payout) < 0.001;
+
+  if (manualCashout) {
+    const crashPoint = Number((outcome.detail as { crashPoint: number }).crashPoint);
+    const cashOutMultiplier = Number(result.cashOutMultiplier);
+    const startedAt = round.startedAt ? Date.parse(round.startedAt) : NaN;
+    const cashOutAt = Date.parse(String(result.cashOutAt));
+    const curve = crashMultiplierAt(crashPoint, cashOutAt - startedAt);
+    valid =
+      valid &&
+      Math.abs(curve - cashOutMultiplier) < 1e-9 &&
+      crashPoint >= cashOutMultiplier - 1e-9;
+  }
+
   return {
-    valid:
-      seedHash === round.serverSeedHash &&
-      outcome.win === round.won &&
-      Math.abs(outcome.multiplier - round.multiplier) < 1e-9 &&
-      Math.abs(expectedPayout - round.payout) < 0.001,
+    valid,
     expected: outcome,
     seedHashMatches: seedHash === round.serverSeedHash,
   };
