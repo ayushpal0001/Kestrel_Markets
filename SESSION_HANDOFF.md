@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-23.
+Read this first if resuming. Last updated: 2026-12-24.
 
 ## What this project is
 
@@ -40,6 +40,17 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Loca
 - Verified: API e2e 40/40 (run 2026-12-24); ledger e2e and referral e2e 23/23 pass; API vitest 37/37; web build. The 40/40 includes a manual cash-out loop that polls a live round to ≥3.30x, posts `POST /casino/crash/:id/cashout`, and checks the recorded cash-out multiplier, `totals.manualCashouts` and the XP award; a browser logged in, the page renders all sections, check-in produced +5 XP / 1-day streak / "Checked in today" and the header widget showed L1 / XP 5/100 at desktop width.
 - Known gaps: the e2e finishes a sports event through Prisma (test-only). No leaderboards, push/notification hooks or admin progress tooling yet. Hosting is still deferred and nothing is deployed.
 - Remaining real-money work and deployment blockers are unchanged (see below).
+
+## Phase 3 polish — live tables and slots (2026-12-24)
+
+Status: built, migrated, tested and verified over HTTP plus a real browser. Commits `83ac67e`, `21b98a7`, `e8d508d` on `main`.
+
+- Schema: `CasinoTable` (slug/title/kind `SLOTS`|`LIVE`/bet bounds/RTP/active) and `CasinoTableRound` (bet/payout cents, multiplier, won, result JSON, idempotency key, per-user uniqueness, table and user indexes). Migration `20261224052633_add_casino_tables`. `CasinoService.onModuleInit` upserts the catalog rows so a freshly migrated database always has valid table relations.
+- Provider seam: `src/casino/provider/table-provider.ts` (`CasinoTable`, `TableOutcome`, `CasinoTableProvider` with `listTables()`/`spin(tableId, betCents)`) and `mock-table.provider.ts`. Three tables: Kestrel Reels, Neon Fortunes (SLOTS) and Live Multiplier (LIVE), all $1–$10,000. The mock uses weighted CSPRNG distributions whose reels match the paid combination: easy 96.00% RTP, hard (demo hard mode) 89.00%. A real supplier can be dropped in behind the interface without touching wallet/ledger/progress.
+- API: `GET /casino/tables`, `POST /casino/tables/:tableId/bets` (`{ bet, idempotencyKey }`, idempotent per user, bet bounds, wallet lock, `CASINO_STAKE`/`CASINO_WIN` journals, progress settlement award), `GET /casino/tables/:tableId/bets`, `GET /casino/feed?limit=` (recent SETTLED classic + table rounds, newest first, masked `P-XXXXXX` labels, capped at 50).
+- Web: `/en/casino/live` (new route) renders table cards with bet input/Spin/reels and result, plus a 5-second polling live feed with net P&L and masked labels; the casino lobby has a "New" banner linking to it. Shared types added to `lib/types.ts`. Web production build passes.
+- Verified: API vitest 41/41 (4 new provider tests: RTP 0.96/0.89, three tables, valid spins, unknown table); `e2e-casino-tables.ts` 23/23 (list, spin payout floor, idempotent replay no re-payout, wallet delta, bounds 400, unknown table 404, per-table history, feed membership/masking, ledger journals); `e2e-progress.ts` 40/40 and `e2e-ledger.ts` still pass; web build; browser signed in saw 3 tables at 89% RTP and the feed, then spun Kestrel Reels for $10 and won 2x ($20.00) with the feed leading with that round.
+- Known gaps: the provider is still the mock (no real supplier integration), tables are single-spin with no auto-play or paginated history, the feed is capped at 50 and polls every 5s, hard-mode RTP is ~89%, and there is no admin table management. Hosting remains deferred; nothing is deployed.
 
 ## Phase 2 prediction markets (2026-12-19)
 
@@ -201,9 +212,9 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; real money stays off.
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
-3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, and live Crash is shipped including manual cash-out (see above). Remaining Phase 3 polish: live bets feed, a slots/live-table provider seam.
+3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, live Crash is shipped including manual cash-out (see above), and the live tables/slots polish is shipped (see the Phase 3 polish section above). Remaining Phase 5 work is next.
 4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
-5. Phase 5: VIP/rakeback/promotions/chat/affiliate commission payouts/slots mock provider. The demo referral program is already shipped (see above); remaining affiliate work is commission accounting/payouts, not the referral dashboard.
+5. Phase 5: VIP/rakeback/promotions/chat/affiliate commission payouts (the mock slots/table provider shipped as the Phase 3 polish seam). The demo referral program is already shipped; remaining affiliate work is commission accounting/payouts, not the referral dashboard.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
 7. Then deploy with `REAL_MONEY_ENABLED=false`; ask before connecting any payment platform.
 

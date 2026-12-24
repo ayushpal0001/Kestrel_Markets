@@ -40,6 +40,13 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - 30s in-process sweeper settles RUNNING rounds whose duration has elapsed (orphans when no client is watching).
 - `POST /casino/rounds` with `game: "CRASH"` returns 400; use the live endpoint.
 
+## Live tables (Phase 3 polish, 2026-12-24)
+- `GET /casino/tables` -> `[{ id, slug, title, kind: "SLOTS" | "LIVE", minBetCents, maxBetCents, rtp, isActive }]`. The catalog rows are upserted on API boot so fresh databases have valid table relations.
+- `POST /casino/tables/:tableId/bets` with `{ bet, idempotencyKey }` -> settled `{ id, tableId, bet, payout, multiplier, won, result: { provider, tableKind, reels, payline }, createdAt, idempotent }`. Idempotent per `(userId, idempotencyKey)`; bet bounds 400, unknown table 404. Wallet lock + `CASINO_STAKE`/`CASINO_WIN` journals + progress settlement award in one transaction.
+- `GET /casino/tables/:tableId/bets?limit=` -> the user's rounds on one table, newest first.
+- `GET /casino/feed?limit=` (max 50) -> recent SETTLED classic and table rounds with `id, kind ("game" | "table"), game, tableSlug, tableTitle, bet, payout, multiplier, won, player` (masked `P-XXXXXX`) and `createdAt`.
+- Provider seam: `src/casino/provider/table-provider.ts` (`CasinoTableProvider.listTables()/spin()`) with the bundled `mock-table.provider.ts` (Kestrel Reels, Neon Fortunes, Live Multiplier; 96.00% RTP easy / 89.00% hard). The mock is demo-only; implement the interface for a real supplier.
+
 ## Progress (2026-12-23)
 - `GET /progress/me` -> `{ level, xp, xpForNext, xpProgress, levelPercent, streakDays, today, checkedInToday, totals, achievements[], dailyGoals[], recent[] }`. `totals` tracks trades settled/won, casino rounds/wins, manual cash-outs, sports bets/wins, check-ins and days rewarded. Achievements expose `title/description/metric/target/xp/progress/unlocked`; daily goals expose the same plus `claimed`; `recent` is the last XP events (`key`, `xp`, `kind`, `createdAt`).
 - `POST /progress/check-in` (body ignored) -> 201 with the same payload. Idempotent per local date: a repeat returns the current progress without a second award. Awards 5 XP and increments the streak/daily check-ins.
