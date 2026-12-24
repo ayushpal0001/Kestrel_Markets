@@ -303,6 +303,45 @@ export interface CasinoRound {
   idempotent?: boolean;
 }
 
+export type TableKind = "SLOTS" | "LIVE";
+
+export interface CasinoTable {
+  id: string;
+  slug: string;
+  title: string;
+  kind: TableKind;
+  minBetCents: number;
+  maxBetCents: number;
+  rtp: number;
+  isActive: boolean;
+}
+
+export interface TableRound {
+  id: string;
+  tableId: string;
+  bet: number;
+  payout: number;
+  multiplier: number;
+  won: boolean;
+  result: Record<string, unknown> & { reels?: string[] };
+  createdAt: string;
+  idempotent?: boolean;
+}
+
+export interface FeedItem {
+  id: string;
+  kind: "game" | "table";
+  game: string;
+  tableSlug: string | null;
+  tableTitle: string | null;
+  bet: number;
+  payout: number;
+  multiplier: number;
+  won: boolean;
+  player: string;
+  createdAt: string;
+}
+
 export interface ProvablyFairRound {
   id: string;
   game: string;

@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Casino",
   description:
-    "Original provably-fair casino games: Dice, Limbo, Mines, Plinko and Crash with a shared bet panel, demo wallet and verifiable seeds.",
+    "Original provably-fair casino games: Dice, Limbo, Mines, Plinko and Crash, plus live tables and slots, with a shared bet panel, demo wallet and verifiable seeds.",
 };
 
 const GAMES = [
@@ -65,6 +65,29 @@ export default function CasinoLobbyPage() {
         Five server-authoritative games with a shared bet panel and one demo wallet. Every round is derived from an
         HMAC-SHA256 seed commitment that the client can recompute after the round.
       </p>
+
+      <div className="mt-8">
+        <Link
+          href="/en/casino/live"
+          className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/5 p-5 transition-colors hover:border-primary/50"
+        >
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                New
+              </span>
+              <h2 className="text-base font-semibold text-ink group-hover:text-primary-light">Live tables and slots</h2>
+            </div>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Three mock tables behind a provider seam, plus a live feed of recent rounds with masked player labels.
+            </p>
+          </div>
+          <span className="text-xs font-medium text-primary-light">
+            Play tables
+            <span aria-hidden> →</span>
+          </span>
+        </Link>
+      </div>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {GAMES.map((game) => (
