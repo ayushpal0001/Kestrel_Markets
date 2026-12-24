@@ -176,6 +176,34 @@ const main = async () => {
   const afterCrash = await req("GET", "/progress/me");
   check(afterCrash.data.totals.casinoRounds >= 2, "crash round is recorded as played");
 
+  // Manual cash-out awards progress (wired but never observed at runtime before this check).
+  const xpBeforeManual = afterCrash.data.xp;
+  let manualCashout: any = null;
+  for (let attempt = 0; attempt < 25 && !manualCashout; attempt += 1) {
+    const live = await req("POST", "/casino/crash", {
+      bet: 1,
+      autoCashout: 100,
+      idempotencyKey: `progress-e2e-manual-${stamp}-${attempt}`,
+    });
+    if (live.status !== 201) continue;
+    for (let tick = 0; tick < 240; tick += 1) {
+      const snap = await req("GET", `/casino/crash/${live.data.id}`);
+      if (snap.data?.status === "SETTLED") break;
+      if ((snap.data?.multiplier ?? 0) >= 3.3) {
+        const co = await req("POST", `/casino/crash/${live.data.id}/cashout`);
+        if (co.status === 200 || co.status === 201) manualCashout = co.data;
+        break;
+      }
+      await sleep(50);
+    }
+  }
+  check(Boolean(manualCashout), "a Crash round can be manually cashed out above the 3.30x hard-mode floor");
+  const cashOutMultiplier = manualCashout?.cashOutMultiplier ?? manualCashout?.result?.cashOutMultiplier;
+  check(Boolean(cashOutMultiplier) && Number(cashOutMultiplier) >= 3.3, "manual cash-out records the cash-out multiplier");
+  const afterManual = await req("GET", "/progress/me");
+  check(afterManual.data.totals.manualCashouts >= 1, "manual cash-out increments the progress counter");
+  check(afterManual.data.xp > xpBeforeManual, "manual cash-out awards XP");
+
   // Sports: place a bet, finish the event, and let the sweeper settle it.
   const sports = await req("GET", "/sports");
   const event = (sports.data as any).events.find((item: any) => item.status === "SCHEDULED");
