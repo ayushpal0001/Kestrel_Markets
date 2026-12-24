@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { Observable } from "rxjs";
 import { PrismaService } from "../prisma/prisma.service";
@@ -6,6 +7,8 @@ import { LedgerService } from "../ledger/ledger.service";
 import { ProgressService } from "../progress/progress.service";
 import { env } from "../config/env";
 import { assertHardModeParams, MIN_CRASH_CASHOUT } from "./hard-mode";
+import { MockTableProvider } from "./provider/mock-table.provider";
+import type { CasinoTable } from "./provider/table-provider";
 import {
   GAMES,
   crashDurationMs,
@@ -21,6 +24,10 @@ import {
 } from "./fair";
 
 const DEMO = "DEMO" as const;
+
+function playerLabel(userId: string): string {
+  return `P-${createHash("sha256").update(userId).digest("hex").slice(0, 6).toUpperCase()}`;
+}
 
 interface SeedRow {
   id: string;
@@ -53,12 +60,45 @@ interface CrashRoundRow {
 }
 
 @Injectable()
-export class CasinoService {
+export class CasinoService implements OnModuleInit {
   private readonly sweeper?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly prisma: PrismaService, private readonly ledger: LedgerService, private readonly progress: ProgressService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledger: LedgerService,
+    private readonly progress: ProgressService,
+    private readonly tableProvider: MockTableProvider,
+  ) {
     this.sweeper = setInterval(() => void this.settleStaleCrashRounds().catch(() => undefined), 30_000);
-  }
+      }
+
+      async onModuleInit() {
+        // Keep the catalog rows present so table rounds always have a valid table
+        // relation, including in a freshly migrated database.
+        for (const table of this.tableProvider.listTables()) {
+          await this.prisma.casinoTable.upsert({
+            where: { slug: table.slug },
+            update: {
+              title: table.title,
+              kind: table.kind,
+              minBetCents: table.minBetCents,
+              maxBetCents: table.maxBetCents,
+              rtp: table.rtp,
+              isActive: table.isActive,
+            },
+            create: {
+              id: table.id,
+              slug: table.slug,
+              title: table.title,
+              kind: table.kind,
+              minBetCents: table.minBetCents,
+              maxBetCents: table.maxBetCents,
+              rtp: table.rtp,
+              isActive: table.isActive,
+            },
+          });
+        }
+      }
 
   private async ensureSeed(userId: string, clientSeed?: string): Promise<SeedRow> {
     const existing = await this.prisma.casinoSeed.findUnique({ where: { userId } });
@@ -119,6 +159,211 @@ export class CasinoService {
       take,
     });
     return rounds.map((round) => this.serializeRound(round, false));
+  }
+
+  async tables(): Promise<CasinoTable[]> {
+    return this.tableProvider.listTables();
+  }
+
+  async tableHistory(userId: string, tableId: string, limit = 20) {
+    const take = Math.min(Math.max(Math.trunc(Number(limit) || 20), 1), 100);
+    const rounds = await this.prisma.casinoTableRound.findMany({
+      where: { userId, tableId },
+      orderBy: { createdAt: "desc" },
+      take,
+    });
+    return rounds.map((round) => this.serializeTableRound(round, false));
+  }
+
+  async playTable(userId: string, tableId: string, bet: number, idempotencyKey: string) {
+    const table = this.tableProvider.listTables().find((candidate) => candidate.id === tableId && candidate.isActive);
+    if (!table) throw new NotFoundException("Table not found");
+
+    const betCents = Math.round(bet * 100);
+    if (betCents < table.minBetCents || betCents > table.maxBetCents) {
+      throw new BadRequestException(
+        `Bet must be between $${(table.minBetCents / 100).toFixed(2)} and $${(table.maxBetCents / 100).toFixed(2)}`,
+      );
+    }
+
+    const existing = await this.prisma.casinoTableRound.findUnique({
+      where: { userId_idempotencyKey: { userId, idempotencyKey } },
+    });
+    if (existing) return this.serializeTableRound(existing, true);
+
+    const outcome = this.tableProvider.spin(table.id, betCents);
+    const payoutCents = Math.floor(betCents * outcome.multiplier);
+
+    try {
+      const round = await this.prisma.$transaction(async (tx) => {
+        const lockedWallets = await tx.$queryRaw<Array<{ id: string; balance: unknown }>>`
+          SELECT id, balance FROM "Wallet"
+          WHERE "userId" = ${userId} AND "accountType" = ${DEMO}::"AccountType"
+          FOR UPDATE
+        `;
+        if (lockedWallets.length === 0) throw new BadRequestException("Wallet not found");
+
+        const balanceCents = Math.round(Number(lockedWallets[0].balance) * 100);
+        if (balanceCents < betCents) throw new BadRequestException("Insufficient funds");
+
+        const created = await tx.casinoTableRound.create({
+          data: {
+            tableId: table.id,
+            userId,
+            betCents,
+            payoutCents,
+            multiplier: outcome.multiplier,
+            won: outcome.win,
+            result: outcome.detail as Prisma.InputJsonValue,
+            idempotencyKey,
+          },
+        });
+
+        await tx.wallet.update({
+          where: { id: lockedWallets[0].id },
+          data: { balance: new Prisma.Decimal(balanceCents - betCents + payoutCents).div(100) },
+        });
+
+        await this.ledger.postJournal(tx, {
+          userId,
+          currency: "USD",
+          type: "CASINO_STAKE",
+          memo: `Table stake ${table.title}`,
+          amountMicros: -BigInt(betCents) * 10_000n,
+          refType: "CASINO_TABLE_ROUND",
+          refId: created.id,
+          idempotencyKey: `${created.id}:stake`,
+        });
+
+        if (payoutCents > 0) {
+          await this.ledger.postJournal(tx, {
+            userId,
+            currency: "USD",
+            type: "CASINO_WIN",
+            memo: `Table win ${table.title}`,
+            amountMicros: BigInt(payoutCents) * 10_000n,
+            refType: "CASINO_TABLE_ROUND",
+            refId: created.id,
+            idempotencyKey: `${created.id}:win`,
+          });
+        }
+
+        return created;
+      });
+
+      try {
+        await this.progress.recordSettlement(userId, {
+          key: `table:${round.id}:settle`,
+          action: "casino",
+          won: outcome.win,
+          refType: "CASINO_TABLE_ROUND",
+          refId: round.id,
+        });
+      } catch (error) {
+        console.error("[progress] table settlement award failed", error);
+      }
+
+      return this.serializeTableRound(round, false);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const replay = await this.prisma.casinoTableRound.findUnique({
+          where: { userId_idempotencyKey: { userId, idempotencyKey } },
+        });
+        if (replay) return this.serializeTableRound(replay, true);
+      }
+      if (error instanceof Error && error.message === "Insufficient funds") throw new BadRequestException("Insufficient funds");
+      throw error;
+    }
+  }
+
+  /** Recent settled activity across classic rounds and table rounds, with masked player labels. */
+  async feed(limit = 20) {
+    const take = Math.min(Math.max(Math.trunc(Number(limit) || 20), 1), 50);
+    const [rounds, tableRounds] = await Promise.all([
+      this.prisma.casinoRound.findMany({
+        where: { status: "SETTLED" },
+        orderBy: { createdAt: "desc" },
+        take,
+        include: { user: { select: { id: true } } },
+      }),
+      this.prisma.casinoTableRound.findMany({
+        orderBy: { createdAt: "desc" },
+        take,
+        include: { user: { select: { id: true } }, table: { select: { slug: true, title: true } } },
+      }),
+    ]);
+
+    const items = [
+      ...rounds.map((round) => ({
+        id: round.id,
+        kind: "game" as const,
+        game: round.game,
+        tableSlug: null as string | null,
+        tableTitle: null as string | null,
+        betCents: round.betCents,
+        payoutCents: round.payoutCents,
+        multiplier: round.multiplier,
+        won: round.won,
+        player: playerLabel(round.userId),
+        createdAt: round.createdAt,
+      })),
+      ...tableRounds.map((round) => ({
+        id: round.id,
+        kind: "table" as const,
+        game: "TABLE" as const,
+        tableSlug: round.table.slug,
+        tableTitle: round.table.title,
+        betCents: round.betCents,
+        payoutCents: round.payoutCents,
+        multiplier: round.multiplier,
+        won: round.won,
+        player: playerLabel(round.userId),
+        createdAt: round.createdAt,
+      })),
+    ]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, take);
+
+    return items.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      game: item.game,
+      tableSlug: item.tableSlug,
+      tableTitle: item.tableTitle,
+      bet: item.betCents / 100,
+      payout: item.payoutCents / 100,
+      multiplier: Math.round(item.multiplier * 100) / 100,
+      won: item.won,
+      player: item.player,
+      createdAt: item.createdAt.toISOString(),
+    }));
+  }
+
+  private serializeTableRound(
+    round: {
+      id: string;
+      tableId: string;
+      betCents: number;
+      payoutCents: number;
+      multiplier: number;
+      won: boolean;
+      result: unknown;
+      createdAt: Date;
+      idempotencyKey: string;
+    },
+    idempotent: boolean,
+  ) {
+    return {
+      id: round.id,
+      tableId: round.tableId,
+      bet: round.betCents / 100,
+      payout: round.payoutCents / 100,
+      multiplier: Math.round(round.multiplier * 100) / 100,
+      won: round.won,
+      result: round.result,
+      createdAt: round.createdAt.toISOString(),
+      idempotent,
+    };
   }
 
   async placeRound(userId: string, input: {

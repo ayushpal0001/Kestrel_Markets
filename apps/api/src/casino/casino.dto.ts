@@ -37,6 +37,14 @@ const crashStart = z.object({
 export const startCrashSchema = crashStart;
 export type StartCrashInput = z.infer<typeof crashStart>;
 
+const tableBet = z.object({
+  bet,
+  idempotencyKey,
+});
+
+export const placeTableBetSchema = tableBet;
+export type PlaceTableBetInput = z.infer<typeof tableBet>;
+
 export const placeRoundSchema = z.discriminatedUnion("game", [
   z.object({
     game: z.literal("DICE"),

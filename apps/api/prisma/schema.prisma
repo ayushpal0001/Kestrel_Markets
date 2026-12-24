@@ -258,6 +258,7 @@ model User {
   settings                UserSetting?
   casinoSeeds             CasinoSeed[]
   casinoRounds            CasinoRound[]
+  tableRounds             CasinoTableRound[]
   tickets                 Ticket[]
   referral                Referral?
   referralCode            ReferralCode?
@@ -359,6 +360,47 @@ enum CasinoGame {
 enum CasinoRoundStatus {
   RUNNING
   SETTLED
+}
+
+enum TableKind {
+  SLOTS
+  LIVE
+}
+
+/// A non-crash table (slots or a live-style table) backed by a
+/// `CasinoTableProvider`. The mock provider ships demo tables; a real
+/// provider can be dropped in behind the same interface.
+model CasinoTable {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  title         String
+  kind          TableKind
+  minBetCents   Int       @default(100)
+  maxBetCents   Int       @default(10000000)
+  rtp           Float
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  rounds        CasinoTableRound[]
+}
+
+model CasinoTableRound {
+  id             String   @id @default(cuid())
+  tableId        String
+  table          CasinoTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  betCents       Int
+  payoutCents    Int
+  multiplier     Float
+  won            Boolean
+  result         Json
+  idempotencyKey String
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, idempotencyKey])
+  @@index([tableId, createdAt])
+  @@index([userId, createdAt])
 }
 
 /// Per-player seed pair. The server seed is generated once and only its hash is
