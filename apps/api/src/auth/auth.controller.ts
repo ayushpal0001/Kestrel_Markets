@@ -1,3 +1,4 @@
+import { Throttle } from "@nestjs/throttler";
 import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, Request, UseGuards, Param, BadRequestException, UnauthorizedException } from "@nestjs/common";
 import type { Response } from "express";
 import { env } from "../config/env";
@@ -62,7 +63,8 @@ export class AuthController {
   }
 
   @Post("register")
-  async register(
+    @Throttle({ default: { limit: 30, ttl: 3_600_000 } })
+    async register(
     @Body(new ZodValidationPipe(signupSchema)) body: any,
     @Request() req: any,
     @Res({ passthrough: true }) res: Response,
@@ -74,7 +76,8 @@ export class AuthController {
   }
 
   @Post("login")
-  async login(
+    @Throttle({ default: { limit: 30, ttl: 900_000 } })
+    async login(
     @Body(new ZodValidationPipe(loginSchema)) body: { email: string; password: string },
     @Request() req: any,
     @Res({ passthrough: true }) res: Response,
@@ -87,6 +90,7 @@ export class AuthController {
   }
 
   @Post("refresh")
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async refresh(@Request() req: any, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.refresh(req.cookies?.["kestrel_rt"] ?? "", metaFromRequest(req));
     const csrfToken = randomToken(24);
@@ -108,17 +112,20 @@ export class AuthController {
   }
 
   @Post("resend-verification")
+  @Throttle({ default: { limit: 30, ttl: 900_000 } })
   async resendVerification(@Body(new ZodValidationPipe(resendVerificationSchema)) body: { email: string }, @Request() req: any) {
     return this.auth.resendVerification(body.email, metaFromRequest(req));
   }
 
   @Post("forgot-password")
+  @Throttle({ default: { limit: 30, ttl: 900_000 } })
   async forgotPassword(@Body(new ZodValidationPipe(forgotPasswordSchema)) body: { email: string }, @Request() req: any) {
     return this.auth.forgotPassword(body.email, metaFromRequest(req));
   }
 
   @Post("reset-password")
-  async resetPassword(
+    @Throttle({ default: { limit: 30, ttl: 900_000 } })
+    async resetPassword(
     @Body(new ZodValidationPipe(resetPasswordSchema)) body: { token: string; password: string },
     @Request() req: any,
     @Res({ passthrough: true }) res: Response,
@@ -129,7 +136,8 @@ export class AuthController {
   }
 
   @Post("mfa/verify")
-  async mfaVerify(
+    @Throttle({ default: { limit: 10, ttl: 900_000 } })
+    async mfaVerify(
     @Body(new ZodValidationPipe(mfaVerifySchema)) body: { mfaToken: string; code: string },
     @Request() req: any,
     @Res({ passthrough: true }) res: Response,

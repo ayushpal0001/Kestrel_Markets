@@ -26,12 +26,13 @@ export const signupSchema = z
   })
   .refine(
     (value) => {
-      const dob = new Date(`${value.dateOfBirth}T00:00:00Z`);
+      const dob = new Date(`${value.dateOfBirth}T00:00:00.000Z`);
+      const validDate = !Number.isNaN(dob.getTime()) && dob.toISOString().slice(0, 10) === value.dateOfBirth;
       const now = new Date();
       let age = now.getUTCFullYear() - dob.getUTCFullYear();
       const monthDiff = now.getUTCMonth() - dob.getUTCMonth();
       if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < dob.getUTCDate())) age -= 1;
-      return age >= 18 && !Number.isNaN(dob.getTime());
+      return age >= 18 && validDate;
     },
     { message: "You must be at least 18 years old", path: ["dateOfBirth"] },
   );

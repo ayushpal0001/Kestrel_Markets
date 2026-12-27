@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { ThrottlerException } from "@nestjs/throttler";
 import { UserStatus, type AccountType } from "@prisma/client";
 import { env } from "../config/env";
 import { PrismaService } from "../prisma/prisma.service";
@@ -152,7 +153,7 @@ export class AuthService {
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
       sessionId: session.sessionId,
-      devEmail: mail.dev ? `${env.appUrl}/en/verify-email?token=${verificationToken}` : undefined,
+      devEmail: env.devEmailLinks && mail.dev ? `${env.appUrl}/en/verify-email?token=${verificationToken}` : undefined,
       referral: referral ?? undefined,
     };
   }
@@ -209,6 +210,7 @@ export class AuthService {
     if (!session || session.revokedAt || session.expiresAt < new Date()) {
       throw new UnauthorizedException("Session expired");
     }
+    if (session.user.status !== UserStatus.ACTIVE) throw new UnauthorizedException("This account is not active");
     if (session.user.mfa?.confirmedAt && !session.mfaVerifiedAt) {
       throw new UnauthorizedException("Multi-factor authentication required");
     }
@@ -288,7 +290,7 @@ export class AuthService {
       html: `<p><a href="${url}">Reset your password</a>. Expires in 60 minutes.</p>`,
     });
     await this.audit(user.id, "auth.password_reset_requested", meta);
-    return { ok: true, devUrl: process.env.NODE_ENV === "production" ? undefined : url };
+    return { ok: true, devUrl: env.devEmailLinks ? url : undefined };
   }
 
   async resetPassword(token: string, newPassword: string, meta: RequestMeta) {
@@ -300,14 +302,18 @@ export class AuthService {
     if (!record || record.type !== "PASSWORD_RESET" || record.usedAt || record.expiresAt < new Date() || !record.userId) {
       throw new BadRequestException("This reset link is invalid or has expired");
     }
-
+    const targetUserId = record.userId;
     const passwordHash = await hashPassword(newPassword);
-    await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
-      this.prisma.verificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-      this.prisma.session.updateMany({ where: { userId: record.userId }, data: { revokedAt: new Date() } }),
-    ]);
-    await this.audit(record.userId, "auth.password_reset", meta);
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.verificationToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count === 0) throw new BadRequestException("This reset link is invalid or has expired");
+      await tx.user.update({ where: { id: targetUserId }, data: { passwordHash } });
+      await tx.session.updateMany({ where: { userId: targetUserId }, data: { revokedAt: new Date() } });
+    });
+    await this.audit(targetUserId, "auth.password_reset", meta);
     return { ok: true };
   }
 
@@ -320,7 +326,11 @@ export class AuthService {
     if (!record || record.type !== type || record.usedAt || record.expiresAt < new Date() || !record.userId) {
       throw new BadRequestException("This link is invalid or has expired");
     }
-    await this.prisma.verificationToken.update({ where: { id: record.id }, data: { usedAt: new Date() } });
+    const claimed = await this.prisma.verificationToken.updateMany({
+      where: { id: record.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count === 0) throw new BadRequestException("This link is invalid or has expired");
     await action(record.userId);
     return { ok: true };
   }
@@ -347,7 +357,7 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { mfa: true } });
     if (!user?.mfa || user.mfa.confirmedAt) throw new BadRequestException("Set up MFA first");
     if (!verifyTotp(decryptSecret(user.mfa.secret), code)) throw new BadRequestException("Invalid code");
-    await this.prisma.userMfa.update({ where: { userId }, data: { confirmedAt: new Date(), lastUsedAt: new Date() } });
+    await this.prisma.userMfa.update({ where: { userId }, data: { confirmedAt: new Date() } });
     return { ok: true };
   }
 
@@ -369,7 +379,20 @@ export class AuthService {
     }
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { mfa: true } });
     if (!user?.mfa?.confirmedAt) throw new UnauthorizedException("MFA is not enabled");
+    if (user.status !== UserStatus.ACTIVE) throw new UnauthorizedException("This account is not active");
+    const now = new Date();
+    if (user.mfa.lastUsedAt && now.getTime() - user.mfa.lastUsedAt.getTime() < 30_000) {
+      throw new ThrottlerException("Too many attempts. Try again shortly.");
+    }
     if (!verifyTotp(decryptSecret(user.mfa.secret), code)) throw new BadRequestException("Invalid code");
+    const claimed = await this.prisma.userMfa.updateMany({
+      where: {
+        userId,
+        OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: new Date(now.getTime() - 30_000) } }],
+      },
+      data: { lastUsedAt: now },
+    });
+    if (claimed.count === 0) throw new ThrottlerException("Too many attempts. Try again shortly.");
 
     const session = await this.issueSession(user, meta);
     await this.audit(user.id, "auth.mfa_login", meta);
@@ -417,6 +440,7 @@ export class AuthService {
     });
 
     if (existingAccount) {
+      if (existingAccount.user.status !== UserStatus.ACTIVE) throw new UnauthorizedException("This account is not active");
       const session = await this.issueSession(existingAccount.user, meta);
       await this.audit(existingAccount.user.id, "auth.oauth_login", meta);
       return {
@@ -429,6 +453,7 @@ export class AuthService {
 
     const byEmail = await this.prisma.user.findUnique({ where: { email: profile.email } });
     if (byEmail) {
+      if (byEmail.status !== UserStatus.ACTIVE) throw new UnauthorizedException("This account is not active");
       await this.prisma.oAuthAccount.create({
         data: { provider: "google", providerAccountId: profile.sub, userId: byEmail.id },
       });

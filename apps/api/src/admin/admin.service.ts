@@ -7,6 +7,8 @@ import { env } from "../config/env";
 
 const adminKey = new TextEncoder().encode(env.jwtSecret);
 
+const DUMMY_ADMIN_HASH = "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -16,8 +18,8 @@ export class AdminService {
 
   async login(email: string, password: string) {
     const admin = await this.prisma.adminAccount.findUnique({ where: { email } });
-    if (!admin || !admin.active) throw new UnauthorizedException("Invalid credentials");
-    if (!(await verifyPassword(password, admin.passwordHash))) throw new UnauthorizedException("Invalid credentials");
+    const valid = await verifyPassword(password, admin?.active ? admin.passwordHash : DUMMY_ADMIN_HASH);
+    if (!admin || !admin.active || !valid) throw new UnauthorizedException("Invalid credentials");
 
     await this.prisma.adminAccount.update({ where: { id: admin.id }, data: { lastLoginAt: new Date() } });
     const token = await new SignJWT({ sub: admin.id, role: admin.role, scope: "admin" })

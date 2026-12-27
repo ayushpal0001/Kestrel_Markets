@@ -164,6 +164,21 @@ async function main() {
   check((await referee("POST", "/promo/redeem", { code: "WELCOME10" })).status === 400, "deposit promo is rejected while deposits are disabled");
   check((await referee("POST", "/promo/redeem", { code: "NOPE123" })).status === 404, "unknown promo is a 404");
 
+  const racePromoCode = `CONC${stamp}`.slice(0, 32);
+  await prisma.promoCode.create({
+    data: { code: racePromoCode, type: "WALLET_CREDIT", value: "12.34", maxUses: 5, active: true },
+  });
+  const balanceBeforePromoRace = await demoBalance(referee);
+  const [promoRace1, promoRace2] = await Promise.all([
+    referee("POST", "/promo/redeem", { code: racePromoCode }),
+    referee("POST", "/promo/redeem", { code: racePromoCode }),
+  ]);
+  check([200, 201].includes(promoRace1.status) && [200, 201].includes(promoRace2.status), "concurrent promo redemptions are accepted");
+  check(promoRace1.data?.alreadyRedeemed !== promoRace2.data?.alreadyRedeemed, "concurrent promo: exactly one redemption wins");
+  check(Math.abs((await demoBalance(referee)) - (balanceBeforePromoRace + 12.34)) < 0.001, "concurrent promo credits exactly once");
+  const racePromo = await prisma.promoCode.findUnique({ where: { code: racePromoCode } });
+  check(racePromo?.usedCount === 1, "concurrent promo increments usage once");
+
   const round1 = await dice(referee, 10, `perks-dice-${stamp}-1`);
   check(round1?.won !== undefined, "first DICE round settles");
 
@@ -188,6 +203,19 @@ async function main() {
     `top-up equals the accrual delta (${loyalty3.data.today.topUp} vs ${Number(loyalty3.data.today.accrualAmount) - Number(loyalty1.data.today.accrualAmount)})`,
   );
 
+  const balanceBeforeLoyaltyRace = await demoBalance(referee);
+  const accrualBeforeLoyaltyRace = loyalty3.data.today.accrualAmount;
+  const [loyaltyRace1, loyaltyRace2] = await Promise.all([
+    referee("GET", "/loyalty/me"),
+    referee("GET", "/loyalty/me"),
+  ]);
+  check(loyaltyRace1.status === 200 && loyaltyRace2.status === 200, "concurrent loyalty reads succeed");
+  check(loyaltyRace1.data.today.accrualAmount === loyaltyRace2.data.today.accrualAmount, "concurrent loyalty reads agree on one accrual");
+  check(
+    Math.abs((await demoBalance(referee)) - (balanceBeforeLoyaltyRace + (Number(loyaltyRace1.data.today.accrualAmount) - Number(accrualBeforeLoyaltyRace)))) < 0.001,
+    "concurrent loyalty reads do not double-credit",
+  );
+
   // Deterministic losing fixture so the affiliate commission does not depend on RNG.
   await prisma.casinoRound.create({
     data: {
@@ -206,6 +234,19 @@ async function main() {
       settledAt: new Date(),
     },
   });
+
+  const asset = await prisma.asset.findFirst({ where: { status: "ENABLED" }, orderBy: { createdAt: "asc" } });
+  check(Boolean(asset), "an enabled asset exists for the open-position test");
+  if (asset) {
+    const openTrade = await referee("POST", "/trades", {
+      assetId: asset.id,
+      direction: "UP",
+      stake: 100,
+      expirySeconds: 600,
+      idempotencyKey: `perks-open-${stamp}`,
+    });
+    check(openTrade.status === 201, "open trade is placed and excluded from the daily commission base");
+  }
 
   const netForCommission = await netRevenueMicros(refereeId);
   const expectedCommission = commissionFor(netForCommission);
@@ -240,6 +281,73 @@ async function main() {
 
   const forbidden = await referee("POST", "/admin/affiliate/pay", {});
   check(forbidden.status === 401 || forbidden.status === 403, "a normal user cannot call the admin payout");
+
+  const suspendClient = makeClient();
+  const suspendReg = await suspendClient("POST", "/auth/register", {
+    email: `perks-suspend-${stamp}@example.com`,
+    password,
+    name: "Suspend Test",
+    ...base,
+  });
+  check(suspendReg.status === 201, "suspension test user registers");
+  const suspendId = suspendReg.data?.user?.id as string;
+  await prisma.user.update({ where: { id: suspendId }, data: { status: "SUSPENDED" } });
+  const blocked = await suspendClient("GET", "/loyalty/me");
+  check(blocked.status === 401, "suspended account's session is rejected");
+  await prisma.user.update({ where: { id: suspendId }, data: { status: "ACTIVE" } });
+
+  const resetClient = makeClient();
+  const resetReg = await resetClient("POST", "/auth/register", {
+    email: `perks-reset-${stamp}@example.com`,
+    password,
+    name: "Reset Test",
+    ...base,
+  });
+  const resetEmail = resetReg.data?.user?.email as string;
+  check(Boolean(resetEmail), "reset test user registers");
+  const forgot = await resetClient("POST", "/auth/forgot-password", { email: resetEmail });
+  const resetToken = String(forgot.data?.devUrl ?? "").match(/[?&]token=([^&]+)/)?.[1];
+  check(Boolean(resetToken), "dev reset link is available locally");
+  if (resetToken) {
+    const pwA = "ResetOne-123!";
+    const pwB = "ResetTwo-123!";
+    const [resetA, resetB] = await Promise.all([
+      resetClient("POST", "/auth/reset-password", { token: resetToken, password: pwA }),
+      resetClient("POST", "/auth/reset-password", { token: resetToken, password: pwB }),
+    ]);
+    const resetWonA = [200, 201].includes(resetA.status);
+    check(
+      [resetA.status, resetB.status].filter((s) => s === 400).length === 1 &&
+        [resetA.status, resetB.status].filter((s) => [200, 201].includes(s)).length === 1,
+      `reset token is single-use under concurrency (got ${resetA.status}/${resetB.status})`,
+    );
+    const winnerPassword = resetWonA ? pwA : pwB;
+    const loserPassword = resetWonA ? pwB : pwA;
+    const winnerLogin = await resetClient("POST", "/auth/login", { email: resetEmail, password: winnerPassword });
+    const loserLogin = await resetClient("POST", "/auth/login", { email: resetEmail, password: loserPassword });
+    check([200, 201].includes(winnerLogin.status) && loserLogin.status === 401, "only the winning reset password works");
+  }
+
+  let loginThrottled = false;
+  const spoofIp = `203.0.113.${stamp % 250}`;
+  const statusWithIp = async (path: string, body: unknown, ip: string) => {
+    const res = await fetch(API + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
+      body: JSON.stringify(body),
+    });
+    return res.status;
+  };
+  for (let i = 0; i < 34; i += 1) {
+    if ((await statusWithIp("/auth/login", { email: `nobody-${stamp}@example.com`, password: "WrongPass-123!" }, spoofIp)) === 429) { loginThrottled = true; break; }
+  }
+  check(loginThrottled, "login rate limiting returns 429");
+
+  let adminThrottled = false;
+  for (let i = 0; i < 14; i += 1) {
+    if ((await statusWithIp("/admin/auth/login", { email: "admin@kestrel.dev", password: "WrongPass-123!" }, spoofIp)) === 429) { adminThrottled = true; break; }
+  }
+  check(adminThrottled, "admin login rate limiting returns 429");
 
   console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed`);
   await prisma.$disconnect();

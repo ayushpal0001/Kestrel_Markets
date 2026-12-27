@@ -125,10 +125,14 @@ export class UsersService {
       where: { userId_accountType: { userId, accountType: "DEMO" } },
     });
     if (!demo) throw new NotFoundException("Demo wallet not found");
-    const amount = env.demoBalance - Number(demo.balance);
-    if (amount === 0) return { balance: demo.balance, currency: demo.currency };
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Lock the wallet so a concurrent settlement cannot be overwritten by the reset.
+      const locked = await tx.$queryRaw<Array<{ balance: unknown }>>`SELECT balance FROM "Wallet" WHERE id = ${demo.id} FOR UPDATE`;
+      if (locked.length === 0) throw new NotFoundException("Demo wallet not found");
+      const current = Number(locked[0].balance);
+      const amount = env.demoBalance - current;
+      if (amount === 0) return { balance: current, currency: demo.currency, amount: 0 };
       await tx.wallet.update({ where: { id: demo.id }, data: { balance: env.demoBalance } });
       await this.ledgerService.postJournal(tx, {
         userId,
@@ -139,11 +143,12 @@ export class UsersService {
         refType: "DEMO_RESET",
         idempotencyKey: `demo-reset-${randomToken(8)}`,
       });
-      return env.demoBalance;
+      return { balance: env.demoBalance, currency: demo.currency, amount };
     });
+
     await this.prisma.auditLog.create({
-      data: { actorId: userId, action: "demo.reset", entity: "Wallet", entityId: demo.id, metadata: { amount, balance: updated } },
+      data: { actorId: userId, action: "demo.reset", entity: "Wallet", entityId: demo.id, metadata: { amount: result.amount, balance: result.balance } },
     });
-    return { balance: updated, currency: demo.currency };
+    return { balance: result.balance, currency: result.currency };
   }
 }

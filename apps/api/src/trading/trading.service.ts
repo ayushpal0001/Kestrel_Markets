@@ -251,8 +251,7 @@ export class TradingService implements OnModuleInit {
         where: { userId_accountType: { userId: current.userId, accountType: current.accountType } },
       });
       if (wallet && payout > 0) {
-        const balance = Number(wallet.balance.toString()) + payout;
-        await tx.wallet.update({ where: { id: wallet.id }, data: { balance } });
+              await tx.wallet.update({ where: { id: wallet.id }, data: { balance: { increment: payout } } });
         await this.ledger.postJournal(tx, {
           userId: current.userId,
           currency: wallet.currency,

@@ -71,12 +71,11 @@ export class PerksService {
     const wallet = await tx.wallet.findUnique({
       where: { userId_accountType: { userId: input.userId, accountType: "DEMO" } },
     });
-    if (wallet) {
-      await tx.wallet.update({
-        where: { id: wallet.id },
-        data: { balance: { increment: new Prisma.Decimal(Number(input.amountMicros) / 1_000_000) } },
-      });
-    }
+    if (!wallet) throw new Error("Demo wallet not found");
+    await tx.wallet.update({
+      where: { id: wallet.id },
+      data: { balance: { increment: new Prisma.Decimal(Number(input.amountMicros) / 1_000_000) } },
+    });
     return journal;
   }
 
@@ -85,24 +84,9 @@ export class PerksService {
     const casinoWhere: Prisma.CasinoRoundWhereInput = { userId, status: "SETTLED" };
     const sportsWhere: Prisma.SportsBetWhereInput = { userId, status: "SETTLED" };
     if (period) {
-      const tradeWindow = {
-        OR: [
-          { settledAt: { gte: period.start, lt: period.end } },
-          { settledAt: null, createdAt: { gte: period.start, lt: period.end } },
-        ],
-      };
-      const casinoWindow = {
-        OR: [
-          { settledAt: { gte: period.start, lt: period.end } },
-          { settledAt: null, createdAt: { gte: period.start, lt: period.end } },
-        ],
-      };
-      const sportsWindow = {
-        OR: [
-          { settledAt: { gte: period.start, lt: period.end } },
-          { settledAt: null, placedAt: { gte: period.start, lt: period.end } },
-        ],
-      };
+      const tradeWindow = { settledAt: { gte: period.start, lt: period.end } };
+      const casinoWindow = { settledAt: { gte: period.start, lt: period.end } };
+      const sportsWindow = { settledAt: { gte: period.start, lt: period.end } };
       Object.assign(tradeWhere, tradeWindow);
       Object.assign(casinoWhere, casinoWindow);
       Object.assign(sportsWhere, sportsWindow);
@@ -145,7 +129,8 @@ export class PerksService {
   private async commissionFor(netRevenueMicros: bigint): Promise<bigint> {
     if (netRevenueMicros <= 0n) return 0n;
     const raw = (netRevenueMicros * COMMISSION_BPS) / 10_000n;
-    return BigInt(Math.min(Number(raw), Number(MAX_COMMISSION_MICROS)));
+    const capped = BigInt(Math.min(Number(raw), Number(MAX_COMMISSION_MICROS)));
+    return capped < MIN_COMMISSION_MICROS ? MIN_COMMISSION_MICROS : capped;
   }
 
   /**
@@ -155,6 +140,8 @@ export class PerksService {
    */
   async ensureRakeback(userId: string, period: Period = startOfCurrentDay()) {
     return this.prisma.$transaction(async (tx) => {
+      // Serialize accrual work per user so concurrent reads cannot double-credit.
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
       const [day, lifetime] = await Promise.all([this.volume(userId, period), this.volume(userId)]);
       const tier = await this.tierFor(lifetime.turnoverMicros);
       const amount = (day.turnoverMicros * BigInt(tier.rateBps)) / 10_000n;
@@ -225,6 +212,8 @@ export class PerksService {
     return this.prisma.$transaction(async (tx) => {
       const code = await tx.referralCode.findUnique({ where: { userId: affiliateId } });
       if (!code) return [];
+      // Serialize commission creation per affiliate so concurrent reads cannot duplicate rows.
+      await tx.$queryRaw`SELECT id FROM "ReferralCode" WHERE id = ${code.id} FOR UPDATE`;
       const rewards = await tx.referralReward.findMany({
         where: { referrerId: code.id },
         select: { refereeId: true },
@@ -245,6 +234,7 @@ export class PerksService {
         const amount = await this.commissionFor(volume.netRevenueMicros);
         if (amount <= 0n) continue;
 
+        const amountDecimal = new Prisma.Decimal(Number(amount) / Number(MICROS_PER_USD)).toDecimalPlaces(2);
         const existing = await tx.referralCommission.findUnique({
           where: {
             referralCodeId_refereeId_periodStart: {
@@ -254,9 +244,17 @@ export class PerksService {
             },
           },
         });
-        if (existing) continue;
+        if (existing) {
+          if (existing.status !== "PENDING") continue;
+          const currentDecimal = new Prisma.Decimal(existing.amount.toString()).toDecimalPlaces(2);
+          if (currentDecimal.equals(amountDecimal)) continue;
+          // Late settlement activity in the same day updates the pending commission and its aggregate.
+          const delta = amountDecimal.minus(currentDecimal);
+          await tx.referralCommission.update({ where: { id: existing.id }, data: { amount: amountDecimal } });
+          await tx.referral.update({ where: { id: referral.id }, data: { commissions: { increment: delta } } });
+          continue;
+        }
 
-        const amountDecimal = new Prisma.Decimal(Number(amount) / Number(MICROS_PER_USD));
         const record = await tx.referralCommission.create({
           data: {
             referralCodeId: code.id,
@@ -454,7 +452,10 @@ export class PerksService {
     const normalized = (code ?? "").trim().toUpperCase();
     if (!normalized) throw new BadRequestException("Enter a promo code");
 
-    return this.prisma.$transaction(async (tx) => {
+    let promoId: string | null = null;
+    let promoCode: string | null = null;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
       const promo = await tx.promoCode.findUnique({ where: { code: normalized } });
       if (!promo) throw new NotFoundException("Promo code not found");
       if (promo.type !== "WALLET_CREDIT") {
@@ -481,6 +482,9 @@ export class PerksService {
       if (claimed.count === 0) throw new BadRequestException("This code has reached its usage limit");
 
       const amount = microsFromDecimal(promo.value);
+      if (amount <= 0n) throw new BadRequestException("This promo code has an invalid value");
+      promoId = promo.id;
+      promoCode = promo.code;
       const journal = await this.creditWallet(tx, {
         userId,
         amountMicros: amount,
@@ -495,7 +499,14 @@ export class PerksService {
       });
 
       return { alreadyRedeemed: false, code: promo.code, amount: microsToUsd(amount), redemptionId: redemption.id };
-    });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && promoId && promoCode) {
+        const existing = await this.prisma.promoRedemption.findUnique({ where: { userId_promoId: { userId, promoId } } });
+        if (existing) return { alreadyRedeemed: true, code: promoCode, amount: microsToUsd(existing.amountMicros), redemptionId: existing.id };
+      }
+      throw error;
+    }
   }
 
   async listPromos() {

@@ -15,6 +15,7 @@ import { ReferralsModule } from "./referrals/referrals.module";
 import { PerksModule } from "./perks/perks.module";
 import { AdminModule } from "./admin/admin.module";
 import { JwtAuthGuard } from "./common/jwt-auth.guard";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 
 @Module({
   imports: [
@@ -32,11 +33,18 @@ import { JwtAuthGuard } from "./common/jwt-auth.guard";
     ReferralsModule,
     PerksModule,
     AdminModule,
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: "default", ttl: 60_000, limit: 600 }],
+    }),
   ],
   providers: [
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
   ],
 })

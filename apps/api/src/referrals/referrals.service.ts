@@ -148,9 +148,8 @@ export class ReferralsService {
     });
     if (claimed.count === 0) return false;
 
-    const amount = Number(reward.amount.toString());
-    const balance = Number(referrerWallet.balance.toString()) + amount;
-    await tx.wallet.update({ where: { id: referrerWallet.id }, data: { balance } });
+    const amount = new Prisma.Decimal(reward.amount.toString());
+    await tx.wallet.update({ where: { id: referrerWallet.id }, data: { balance: { increment: amount } } });
     await this.ledger.postJournal(tx, {
       userId: referrerWallet.userId,
       currency: referrerWallet.currency,

@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { jwtVerify } from "jose";
+import { UserStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { env } from "../config/env";
 
@@ -50,6 +51,9 @@ export class JwtAuthGuard implements CanActivate {
     }
     if (session.user.mfa?.confirmedAt && !session.mfaVerifiedAt) {
       throw new UnauthorizedException("Multi-factor authentication required");
+    }
+    if (session.user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException("This account is not active");
     }
 
     request.user = session.user;

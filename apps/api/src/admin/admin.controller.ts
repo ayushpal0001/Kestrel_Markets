@@ -1,3 +1,4 @@
+import { Throttle } from "@nestjs/throttler";
 import { Body, Controller, Param, Post, UseGuards } from "@nestjs/common";
 import { ZodValidationPipe } from "../common/zod.pipe";
 import { CurrentAdmin } from "../common/current-user.decorator";
@@ -18,6 +19,7 @@ export class AdminController {
 
   @Post("auth/login")
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 900_000 } })
   login(@Body(new ZodValidationPipe(loginSchema)) body: { email: string; password: string }) {
     return this.admin.login(body.email, body.password);
   }
