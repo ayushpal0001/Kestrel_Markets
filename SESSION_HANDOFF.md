@@ -1,10 +1,20 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-24.
+Read this first if resuming. Last updated: 2026-12-27.
 
 ## What this project is
 
 Kestrel Markets is a simulation-first platform combining (A) prediction markets with central order books and oracle resolution, (B) a crypto-style casino with provably fair original games, and (C) a sportsbook with simulated feeds, in one account and one wallet. Everything runs in SIMULATION MODE by default: 10,000 Play USD, virtual crypto balances, sandbox gateways, simulated price/odds/results and a mock game provider. Real money is behind `REAL_MONEY_ENABLED` (default false) plus per-product/per-country flags and stays off until licensing, payment/custody providers, KYC/AML and legal review are in place.
+
+## Phase 5 perks — VIP/rakeback, promotions and affiliate commissions (2026-12-27)
+
+Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Commit `302fc01` on `main` (pushed).
+
+- Schema: `LoyaltyTiers` (Bronze 0.10%, Silver 0.50%, Gold 1.00%, Platinum 2.00% at $0/$1,000/$10,000/$100,000 lifetime turnover), `RakebackAccrual` (per user/period/tier, amount, turnover, rate), `PromoCode` (WALLET_CREDIT/PERCENT/FIXED, value, minDeposit, maxUses/usedCount, expiresAt) and `PromoRedemption` (unique user+code). Referral commissions now live on `ReferralReward` (amount, commissionRate, refereeId, periodStart, status PENDING/PAID, paidAt). Migrations `20261227000000_add_phase5_perks` and `20261227010000_referral_commission_affiliate`; `prisma:seed:perks` seeds promos.
+- API: `GET /loyalty/me` (tier, next tier, lifetime turnover, today's accrual/top-up/credited, recent accruals, totals), `POST /promo/redeem` (one redemption per user+code, credits the DEMO wallet with a `PROMO_REDEMPTION` journal, deposit promos rejected), `GET /affiliate/me` (rate 20%, pending/paid/total, one commission per referee/day = 20% of net revenue capped at $100, backfilled from settled rounds and referral rewards); admin `POST /admin/affiliate/pay` (optional referralId, idempotent, credits the affiliate wallet and marks PAID with an `AFFILIATE_PAYMENT` journal, 403 for non-admins).
+- Accrual is read-time and idempotent: each `/loyalty/me` ensures the current UTC period, sums settled trade/casino/sports stakes, multiplies by the tier rate, and credits the initial amount (`RAKEBACK_CREDIT`) or the growth delta as a `RAKEBACK_TOPUP` journal under a row lock. Concurrent reads do not double-post.
+- Verified: `e2e-perks.ts` 40/40 (tier accrual/top-up math, ledger `balanceAfter == wallet`, promo redemption + duplicate rejection + deposit/expired 400, commission net revenue/cap/idempotent admin payout, affiliate wallet credit, non-admin 403, no double-credit); `e2e-referral.ts` 23/23 still passes; API vitest 41/41; web production build. Browser as the E2E referrer: `/en/loyalty` renders Bronze/0.1%/$0 with the today accrual row; `/en/affiliate/dashboard` shows Paid $100.00 and a PAID commission row; `/en/promotions` renders LUCKY25/WELCOME100/deposit codes, redeeming LUCKY25 credits $25.00 (balance $10,100.00 -> $10,125.00) and decrements uses 500 -> 499.
+- Known gaps: no admin promo creator/queue, no real payout rail (admin credits demo wallets), no click/UTM tracking, no chat yet, and accrual is read-time rather than a background job. Hosting remains deferred and nothing is deployed.
 
 ## Live Crash (2026-12-22)
 
@@ -204,7 +214,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `53bda98` (progress e2e: manual cash-out award) on top of `f8f137d` / `33c8029`, all committed and pushed to origin/main; working tree clean. Local API on `:4000` (rebuilt with `nest build`, running against the embedded Postgres on `:5433`) has the latest progress/cashout code; the web prod server on `:3000` was not started in this session.
+- HEAD `302fc01` (perks: rakeback accrual, promos, affiliate commissions) on `main`, pushed to origin/main; working tree clean after the handoff update. Local API on `:4000` and web prod on `:3000` run the current builds (perks API + web) against the embedded Postgres on `:5433`; the DB includes perks/commission rows from the E2E runs (harmless). Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 - Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (live Crash API and web). The DB includes the crash tables and demo accounts created by the E2E runs (harmless).
 - Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 
@@ -214,7 +224,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
 3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, live Crash is shipped including manual cash-out (see above), and the live tables/slots polish is shipped (see the Phase 3 polish section above). Remaining Phase 5 work is next.
 4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
-5. Phase 5: VIP/rakeback/promotions/chat/affiliate commission payouts (the mock slots/table provider shipped as the Phase 3 polish seam). The demo referral program is already shipped; remaining affiliate work is commission accounting/payouts, not the referral dashboard.
+5. Phase 5 perks (rakeback/promotions/affiliate commissions) is shipped (`302fc01`, see above); remaining Phase 5 is chat and real payout rails. The demo referral program is already shipped; the referral dashboard links to the affiliate dashboard.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
 7. Then deploy with `REAL_MONEY_ENABLED=false`; ask before connecting any payment platform.
 
