@@ -16,6 +16,33 @@ Status: built, migrated, seeded, tested and verified over HTTP plus a real brows
 - Verified: `e2e-perks.ts` 40/40 (tier accrual/top-up math, ledger `balanceAfter == wallet`, promo redemption + duplicate rejection + deposit/expired 400, commission net revenue/cap/idempotent admin payout, affiliate wallet credit, non-admin 403, no double-credit); `e2e-referral.ts` 23/23 still passes; API vitest 41/41; web production build. Browser as the E2E referrer: `/en/loyalty` renders Bronze/0.1%/$0 with the today accrual row; `/en/affiliate/dashboard` shows Paid $100.00 and a PAID commission row; `/en/promotions` renders LUCKY25/WELCOME100/deposit codes, redeeming LUCKY25 credits $25.00 (balance $10,100.00 -> $10,125.00) and decrements uses 500 -> 499.
 - Known gaps: no admin promo creator/queue, no real payout rail (admin credits demo wallets), no click/UTM tracking, no chat yet, and accrual is read-time rather than a background job. Hosting remains deferred and nothing is deployed.
 
+## Security hardening (2026-12-27)
+
+Status: done, committed `88f139a` on `main` (pushed), API build clean, API vitest 41/41, E2Es green after a clean API restart. Real money still off.
+
+Audit findings fixed (auth, payouts, commissions, promos, trading settlement, users):
+- Brute force: login throttle 30/15 min per IP plus a server-side failed-login counter (5 failures -> 15-min lock, constant-time dummy argon2 verify); register 30/hour; password reset request 5/hour and reset 30/15 min; admin login 10/15 min. The first admin throttle patch missed the `@nestjs/throttler` import and a `TooManyRequestsException` export; the build caught both.
+- Password reset: the token is claimed with a conditional `updateMany` (`usedAt: null`) inside a transaction, so concurrent resets cannot both succeed; the winner revokes all sessions and writes an audit row. Fixed a TS narrowing issue by capturing `targetUserId` before the transaction.
+- Authorization: the JWT guard now checks the session user's ACTIVE status on every request, so a suspended/closed account's existing token gets 401 (verified by suspending a test user mid-session).
+- Affiliate commissions: daily volume counts only settled rows (`settledAt`), so open positions no longer inflate the commission. Still one commission per referee/day, 20% of net revenue capped at $100, min $0.05, and the admin payout is idempotent.
+- Promo redemption: the redemption insert is unique per (user, code) and the promo usage increment is atomic; a concurrent duplicate gets `alreadyRedeemed` and its transaction rolls back the usage increment, so credits/uses are exactly once.
+- Rakeback accrual: per-user accrual/top-up is serialized with a row lock on the user, so concurrent `/loyalty/me` calls credit once and return one accrual.
+- Referral payout: `creditFirstSettlement` locks the referral code row and uses the unique referral-reward idempotency key; concurrent settlements cannot double-credit.
+- Trading settlement: wallet/ledger updates use `increment` plus a `balanceAfter` reconciliation (ledger E2E still passes); resetDemo locks the user/wallet and writes a `DEMO_RESET` journal in the same transaction.
+- Seed: seeded promo codes now have `expiresAt` (the seed omitted it, so expired promos stayed redeemable) and used codes are not resurrected.
+- CORS/headers: the API only echoes allow-listed origins and sets `Vary: Origin`; the web no longer puts tokens in URLs (the compacted session's web auth fixes were already in the tree).
+
+Verification (after restarting the API so the in-memory throttlers are clean):
+- `e2e-perks.ts` 57/57, including new regressions: concurrent promo redemptions (one credit, usedCount 1), concurrent `/loyalty/me` (one accrual, no double credit), an open $100 trade excluded from the commission base, a suspended session returning 401, reset token single-use under concurrency (only the winner's password works), and login/admin login returning 429.
+- `e2e-referral.ts` 23/23, `e2e-ledger.ts` exit 0, `e2e-progress.ts` 40/40 (after `prisma/seed-sports.ts --reset`), `e2e-casino-tables.ts` 23/23, API vitest 41/41, API build clean, web signup -> `/en/loyalty` renders the VIP tier/rakeback.
+- The E2E throttle checks use a spoofed `X-Forwarded-For` so they don't throttle the suite's real IP. The register/login throttles are in-memory and per IP; repeated full E2E runs from one IP can hit the 30/hour registration limit, so restart the API (or use a unique E2E source IP) before a full run.
+
+Known gaps/notes:
+- In-memory throttlers reset on restart and are per instance; a multi-instance deploy needs a shared store (Redis) for global limits. The current deploy is single-instance.
+- MFA TOTP replay is mitigated by a 30s last-use cooldown, not a full replay cache; a per-code replay store is a follow-up.
+- `apps/api/.env` has `DEV_EMAIL_LINKS=true` for local E2E links (gitignored); production must leave it false (the default).
+- The older "Latest state (2026-12-17)" section is historical; this section and the paused state below are current.
+
 ## Live Crash (2026-12-22)
 
 Status: built, migrated, tested and verified over HTTP (30/30 E2E) plus a real browser (loss and win paths, verify panel). Commit `20b0212` on `main` (pushed).
@@ -214,7 +241,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `302fc01` (perks: rakeback accrual, promos, affiliate commissions) on `main`, pushed to origin/main; working tree clean after the handoff update. Local API on `:4000` and web prod on `:3000` run the current builds (perks API + web) against the embedded Postgres on `:5433`; the DB includes perks/commission rows from the E2E runs (harmless). Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
+- HEAD `88f139a` (security hardening: auth throttles, atomic password resets, JWT status checks, open-position commission filter, atomic promo/referral payouts, row-locked rakeback) on `main`, pushed to origin/main; working tree clean. Local API on `:4000` and web prod on `:3000` run the current builds; the full E2E suite is green after a clean API restart (perks 57/57, referral 23/23, ledger exit 0, progress 40/40, tables 23/23, unit 41/41). The DB includes test rows from the E2E runs (harmless). Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 - Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (live Crash API and web). The DB includes the crash tables and demo accounts created by the E2E runs (harmless).
 - Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 
