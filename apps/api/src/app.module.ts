@@ -12,6 +12,7 @@ import { MarketsModule } from "./markets/markets.module";
 import { SportsModule } from "./sports/sports.module";
 import { CasinoModule } from "./casino/casino.module";
 import { ReferralsModule } from "./referrals/referrals.module";
+import { PerksModule } from "./perks/perks.module";
 import { AdminModule } from "./admin/admin.module";
 import { JwtAuthGuard } from "./common/jwt-auth.guard";
 
@@ -29,6 +30,7 @@ import { JwtAuthGuard } from "./common/jwt-auth.guard";
     SportsModule,
     CasinoModule,
     ReferralsModule,
+    PerksModule,
     AdminModule,
   ],
   providers: [

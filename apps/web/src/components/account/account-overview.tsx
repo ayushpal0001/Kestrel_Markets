@@ -120,6 +120,24 @@ export function AccountOverview() {
         </div>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Link href="/en/loyalty" className="rounded-2xl border border-white/10 bg-panel p-4 transition-colors hover:border-accent/40">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Loyalty</p>
+          <p className="mt-1 text-sm font-medium text-ink">VIP tier &amp; daily rakeback</p>
+          <p className="mt-1 text-xs text-muted">Accruals, tier progress and recent demo rewards.</p>
+        </Link>
+        <Link href="/en/promotions" className="rounded-2xl border border-white/10 bg-panel p-4 transition-colors hover:border-accent/40">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Promotions</p>
+          <p className="mt-1 text-sm font-medium text-ink">Redeem demo wallet credits</p>
+          <p className="mt-1 text-xs text-muted">Active codes, uses left and redemption status.</p>
+        </Link>
+        <Link href="/en/affiliate/dashboard" className="rounded-2xl border border-white/10 bg-panel p-4 transition-colors hover:border-accent/40">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Affiliate</p>
+          <p className="mt-1 text-sm font-medium text-ink">Commissions from referred users</p>
+          <p className="mt-1 text-xs text-muted">Pending and paid revenue-share commissions.</p>
+        </Link>
+      </div>
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <div>

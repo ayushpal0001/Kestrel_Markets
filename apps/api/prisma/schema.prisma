@@ -271,6 +271,9 @@ model User {
   achievements            UserAchievement[]
   dailyGoalRewards        DailyGoalReward[]
   progressEvents          ProgressEvent[]
+  rakebackAccruals          RakebackAccrual[]
+  promoRedemptions          PromoRedemption[]
+  affiliateCommissions      ReferralCommission[] @relation("AffiliateCommissions")
 
   @@index([status])
   @@index([createdAt])
@@ -617,7 +620,8 @@ model PromoCode {
   usedCount  Int       @default(0)
   expiresAt  DateTime?
   active     Boolean   @default(true)
-  deposits   Deposit[]
+  deposits    Deposit[]
+  redemptions PromoRedemption[]
 
   @@index([active])
 }
@@ -853,7 +857,6 @@ model Referral {
   commissionsPaid Decimal              @default(0) @db.Decimal(18, 2)
   createdAt       DateTime             @default(now())
   clicksData      ReferralClick[]
-  commissionsData ReferralCommission[]
 
   @@index([code])
 }
@@ -870,24 +873,34 @@ model ReferralClick {
 }
 
 model ReferralCommission {
-  id         String   @id @default(cuid())
-  referralId String
-  referral   Referral @relation(fields: [referralId], references: [id], onDelete: Cascade)
-  userId     String?
-  amount     Decimal  @db.Decimal(18, 2)
-  status     String   @default("PENDING")
-  createdAt  DateTime @default(now())
+  id              String   @id @default(cuid())
+  /// Affiliate (referrer) account that receives the commission.
+  userId          String?
+  affiliate       User?    @relation("AffiliateCommissions", fields: [userId], references: [id], onDelete: Cascade)
+  referralCodeId  String
+  referralCode    ReferralCode @relation("ReferralCommissions", fields: [referralCodeId], references: [id], onDelete: Cascade)
+  refereeId       String?
+  amount          Decimal  @db.Decimal(18, 2)
+  status          String   @default("PENDING")
+  periodStart     DateTime
+  periodEnd       DateTime?
+  paidAt          DateTime?
+  payoutJournalId String?  @unique
+  createdAt       DateTime @default(now())
 
-  @@index([referralId])
+  @@unique([referralCodeId, refereeId, periodStart])
+  @@index([userId])
+  @@index([referralCodeId])
 }
 
 model ReferralCode {
   id        String           @id @default(cuid())
   userId    String           @unique
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  code      String           @unique
-  createdAt DateTime         @default(now())
+  code     String   @unique
+  createdAt DateTime @default(now())
   rewards   ReferralReward[] @relation("ReferrerRewards")
+  commissions ReferralCommission[] @relation("ReferralCommissions")
 
   @@index([code])
 }
@@ -905,6 +918,49 @@ model ReferralReward {
 
   @@index([referrerId])
   @@index([refereeId])
+}
+
+model VipTier {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  minTurnover  Decimal  @default(0) @db.Decimal(18, 2)
+  rateBps      Int
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@index([active, minTurnover])
+}
+
+model RakebackAccrual {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  periodStart     DateTime
+  periodEnd       DateTime
+  turnoverMicros  BigInt
+  rateBps         Int
+  tierCode        String
+  amountMicros    BigInt
+  journalEntryId  String?  @unique
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, periodStart])
+  @@index([userId, periodStart])
+}
+
+model PromoRedemption {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  promoId         String
+  promo           PromoCode @relation(fields: [promoId], references: [id], onDelete: Cascade)
+  amountMicros    BigInt
+  journalEntryId  String?  @unique
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, promoId])
+  @@index([userId])
 }
 
 model FeatureFlag {

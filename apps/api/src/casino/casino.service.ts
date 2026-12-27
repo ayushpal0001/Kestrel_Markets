@@ -458,11 +458,12 @@ export class CasinoService implements OnModuleInit {
             multiplier: derivation.outcome.multiplier,
             won: derivation.outcome.win,
             result: derivation.outcome.detail as Prisma.InputJsonValue,
-            clientSeed: seed.clientSeed,
-            nonce: seed.nonce,
-            serverSeedHash: seed.serverSeedHash,
-            serverSeed: seed.serverSeed,
-            idempotencyKey: input.idempotencyKey,
+                        clientSeed: seed.clientSeed,
+                        nonce: seed.nonce,
+                        serverSeedHash: seed.serverSeedHash,
+                        serverSeed: seed.serverSeed,
+                        settledAt: new Date(),
+                        idempotencyKey: input.idempotencyKey,
           },
         });
 

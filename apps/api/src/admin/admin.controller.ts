@@ -4,6 +4,7 @@ import { CurrentAdmin } from "../common/current-user.decorator";
 import { Public } from "../common/jwt-auth.guard";
 import { AdminJwtGuard } from "./admin.guard";
 import { AdminService } from "./admin.service";
+import { PerksService } from "../perks/perks.service";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -13,7 +14,7 @@ const loginSchema = z.object({
 
 @Controller("admin")
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(private readonly admin: AdminService, private readonly perks: PerksService) {}
 
   @Post("auth/login")
   @Public()
@@ -37,5 +38,12 @@ export class AdminController {
   @UseGuards(AdminJwtGuard)
   cancel(@CurrentAdmin("id") adminId: string, @Param("id") marketId: string) {
     return this.admin.cancel(adminId, marketId);
+  }
+
+  @Post("affiliate/pay")
+  @Public()
+  @UseGuards(AdminJwtGuard)
+  payAffiliate(@CurrentAdmin("id") adminId: string, @Body("referralId") referralId?: string) {
+    return this.perks.payCommissions(adminId, referralId);
   }
 }

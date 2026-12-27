@@ -415,6 +415,31 @@ async function main() {
     ],
   });
 
+  // Demo wallet-credit promos (deposits are not enabled yet) plus an expired code
+  // that the redemption endpoint rejects.
+  const promoSeeds = [
+    { code: "WELCOME100", type: "WALLET_CREDIT", value: 100, minDeposit: 0, maxUses: 1000 },
+    { code: "LUCKY25", type: "WALLET_CREDIT", value: 25, minDeposit: 0, maxUses: 500 },
+    { code: "EXPIRED20", type: "WALLET_CREDIT", value: 20, minDeposit: 0, maxUses: 100, expiresAt: new Date("2026-12-01T00:00:00Z") },
+  ];
+  for (const promo of promoSeeds) {
+    await prisma.promoCode.upsert({
+      where: { code: promo.code },
+      update: {},
+      create: promo,
+    });
+  }
+
+  for (const tier of [
+    { code: "BRONZE", name: "Bronze", minTurnover: 0, rateBps: 10 },
+    { code: "SILVER", name: "Silver", minTurnover: 1000, rateBps: 50 },
+    { code: "GOLD", name: "Gold", minTurnover: 5000, rateBps: 100 },
+    { code: "PLATINUM", name: "Platinum", minTurnover: 25000, rateBps: 200 },
+    { code: "DIAMOND", name: "Diamond", minTurnover: 100000, rateBps: 300 },
+  ]) {
+    await prisma.vipTier.upsert({ where: { code: tier.code }, update: tier, create: tier });
+  }
+
   await prisma.featureFlag.createMany({
     data: [
       { key: "realMoney", enabled: false, description: "Real-money deposits and withdrawals are disabled pending licensing and providers." },
