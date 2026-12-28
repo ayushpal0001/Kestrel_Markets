@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-27.
+Read this first if resuming. Last updated: 2026-12-28.
 
 ## What this project is
 
@@ -45,7 +45,7 @@ Known gaps/notes:
 
 ## Demo chat rooms (2026-12-28)
 
-Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Code commit `<hash>` on `main` (pushed in a separate docs commit).
+Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Code commit `9c02d1e` on `main` (pushed in a separate docs commit).
 
 - Schema: `ChatRoom` (slug/name/description/tone/`lastSeq`), `ChatMessage` (per-room monotonic `seq`, body, sender, createdAt), `ChatReadState` (userId/roomId/`lastReadSeq`); `User` gains `chatMessages`/`chatReadStates`. Migration `20261228054830_add_chat`.
 - API: `GET /chat/rooms` (rooms, previews, unread counts), `GET /chat/rooms/:slug/messages?limit=&before=` (oldest-first, 50 default/100 max, cursor is the oldest message id in the page, `hasMore`), `POST /chat/rooms/:slug/messages` (`{ body }`, trimmed, 1-1000 chars, 30/min per route/IP), `POST /chat/rooms/:slug/read` (marks the room read). Sending increments the room seq in a row-locked transaction and inserts once; unread = `lastSeq - lastReadSeq`. Unknown room 404, blank/over-long body 400, bad cursor 400, anonymous 401.
@@ -253,8 +253,8 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `88f139a` (security hardening: auth throttles, atomic password resets, JWT status checks, open-position commission filter, atomic promo/referral payouts, row-locked rakeback) on `main`, pushed to origin/main; working tree clean. Local API on `:4000` and web prod on `:3000` run the current builds; the full E2E suite is green after a clean API restart (perks 57/57, referral 23/23, ledger exit 0, progress 40/40, tables 23/23, unit 41/41). The DB includes test rows from the E2E runs (harmless). Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
-- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (live Crash API and web). The DB includes the crash tables and demo accounts created by the E2E runs (harmless).
+- HEAD `9c02d1e` (demo chat rooms: schema, API, seed, live workspace panel, `e2e-chat.ts`) on `main`, pushed to origin/main; the docs update in this session is a follow-up commit. Working tree clean. Local API on `:4000` and web prod on `:3000` run the current builds including the chat panel; the full E2E suite is green (perks 57/57, referral 23/23, ledger exit 0, progress 40/40, tables 23/23, unit 41/41, chat 68/68 on the final run after 104/104 and 113/113 earlier). The DB includes test rows from the E2E runs and the chat was reset to the 8 seeded messages plus one browser message; harmless. Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
+- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (live Crash API, chat API and web, plus the seeded chat rooms). The DB includes the crash tables, chat tables and demo accounts created by the E2E runs (harmless).
 - Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 
 ## Next steps
@@ -263,7 +263,7 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
 3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, live Crash is shipped including manual cash-out (see above), and the live tables/slots polish is shipped (see the Phase 3 polish section above). Remaining Phase 5 work is next.
 4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
-5. Phase 5 perks (rakeback/promotions/affiliate commissions) is shipped (`302fc01`, see above); remaining Phase 5 is chat and real payout rails. The demo referral program is already shipped; the referral dashboard links to the affiliate dashboard.
+5. Phase 5 perks (rakeback/promotions/affiliate commissions) is shipped (`302fc01`, see above) and demo chat rooms are shipped (`9c02d1e`, see above); remaining Phase 5 is real payout rails. The demo referral program is already shipped; the referral dashboard links to the affiliate dashboard.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
 7. Then deploy with `REAL_MONEY_ENABLED=false`; ask before connecting any payment platform.
 
@@ -274,6 +274,7 @@ pnpm install
 pnpm --filter api exec tsx scripts/postgres.ts start
 pnpm --filter api prisma:migrate
 pnpm --filter api prisma:seed
+pnpm --filter api prisma:seed:chat   # optional: re-seed only the chat rooms/messages
 pnpm build                     # scripts/build.mjs: API nest build + web next build
 node apps/api/dist/main.js     # API on :4000
 pnpm --filter web dev          # web on :3001 if using next dev -p 3001
