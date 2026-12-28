@@ -78,9 +78,20 @@ export function CountUp({
       displayRef.current = value;
       return;
     }
+    // Hidden tabs pause rAF; show the real value immediately instead of 0.00.
+    if (typeof document !== "undefined" && document.hidden) {
+      displayRef.current = value;
+      setDisplay(value);
+      return;
+    }
     let frame = 0;
+    let fallback = 0;
     const from = displayRef.current;
     const start = performance.now();
+    const done = () => {
+      displayRef.current = value;
+      setDisplay(value);
+    };
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
@@ -88,10 +99,17 @@ export function CountUp({
       setDisplay(next);
       displayRef.current = next;
       if (progress < 1) frame = requestAnimationFrame(tick);
-      else displayRef.current = value;
+      else done();
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    // rAF is paused in hidden tabs and some embedded webviews. Land on the
+    // final value on a timer so a balance never sits at 0.00 when the frame
+    // loop does not run.
+    fallback = window.setTimeout(done, duration + 100);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(fallback);
+    };
   }, [value, duration]);
 
   return <span className={className}>{prefix}{format ? format(display) : Math.round(display).toLocaleString()}</span>;
