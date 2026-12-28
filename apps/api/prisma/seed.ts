@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import argon2 from "argon2";
 import { seedSports } from "./sports-seed";
+import { seedChat } from "./seed-chat";
 
 const prisma = new PrismaClient();
 
@@ -450,6 +451,7 @@ async function main() {
   });
 
   await seedSports(prisma);
+  await seedChat(prisma);
 
   console.log(`Seed complete: ${assets.length} assets, ${users.length} demo users, 3 admins, content and tournaments.`);
 }

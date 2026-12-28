@@ -14,7 +14,7 @@ Status: built, migrated, seeded, tested and verified over HTTP plus a real brows
 - API: `GET /loyalty/me` (tier, next tier, lifetime turnover, today's accrual/top-up/credited, recent accruals, totals), `POST /promo/redeem` (one redemption per user+code, credits the DEMO wallet with a `PROMO_REDEMPTION` journal, deposit promos rejected), `GET /affiliate/me` (rate 20%, pending/paid/total, one commission per referee/day = 20% of net revenue capped at $100, backfilled from settled rounds and referral rewards); admin `POST /admin/affiliate/pay` (optional referralId, idempotent, credits the affiliate wallet and marks PAID with an `AFFILIATE_PAYMENT` journal, 403 for non-admins).
 - Accrual is read-time and idempotent: each `/loyalty/me` ensures the current UTC period, sums settled trade/casino/sports stakes, multiplies by the tier rate, and credits the initial amount (`RAKEBACK_CREDIT`) or the growth delta as a `RAKEBACK_TOPUP` journal under a row lock. Concurrent reads do not double-post.
 - Verified: `e2e-perks.ts` 40/40 (tier accrual/top-up math, ledger `balanceAfter == wallet`, promo redemption + duplicate rejection + deposit/expired 400, commission net revenue/cap/idempotent admin payout, affiliate wallet credit, non-admin 403, no double-credit); `e2e-referral.ts` 23/23 still passes; API vitest 41/41; web production build. Browser as the E2E referrer: `/en/loyalty` renders Bronze/0.1%/$0 with the today accrual row; `/en/affiliate/dashboard` shows Paid $100.00 and a PAID commission row; `/en/promotions` renders LUCKY25/WELCOME100/deposit codes, redeeming LUCKY25 credits $25.00 (balance $10,100.00 -> $10,125.00) and decrements uses 500 -> 499.
-- Known gaps: no admin promo creator/queue, no real payout rail (admin credits demo wallets), no click/UTM tracking, no chat yet, and accrual is read-time rather than a background job. Hosting remains deferred and nothing is deployed.
+- Known gaps: no admin promo creator/queue, no real payout rail (admin credits demo wallets), no click/UTM tracking, chat is shipped (see below), and accrual is read-time rather than a background job. Hosting remains deferred and nothing is deployed.
 
 ## Security hardening (2026-12-27)
 
@@ -42,6 +42,18 @@ Known gaps/notes:
 - MFA TOTP replay is mitigated by a 30s last-use cooldown, not a full replay cache; a per-code replay store is a follow-up.
 - `apps/api/.env` has `DEV_EMAIL_LINKS=true` for local E2E links (gitignored); production must leave it false (the default).
 - The older "Latest state (2026-12-17)" section is historical; this section and the paused state below are current.
+
+## Demo chat rooms (2026-12-28)
+
+Status: built, migrated, seeded, tested and verified over HTTP plus a real browser. Code commit `<hash>` on `main` (pushed in a separate docs commit).
+
+- Schema: `ChatRoom` (slug/name/description/tone/`lastSeq`), `ChatMessage` (per-room monotonic `seq`, body, sender, createdAt), `ChatReadState` (userId/roomId/`lastReadSeq`); `User` gains `chatMessages`/`chatReadStates`. Migration `20261228054830_add_chat`.
+- API: `GET /chat/rooms` (rooms, previews, unread counts), `GET /chat/rooms/:slug/messages?limit=&before=` (oldest-first, 50 default/100 max, cursor is the oldest message id in the page, `hasMore`), `POST /chat/rooms/:slug/messages` (`{ body }`, trimmed, 1-1000 chars, 30/min per route/IP), `POST /chat/rooms/:slug/read` (marks the room read). Sending increments the room seq in a row-locked transaction and inserts once; unread = `lastSeq - lastReadSeq`. Unknown room 404, blank/over-long body 400, bad cursor 400, anonymous 401.
+- Seed: `prisma/seed-chat.ts` exports `seedChat` (rooms upserted; two demo messages per room from alice/marcus, only into empty rooms) and is called by `prisma/seed.ts`; `prisma:seed:chat` runs it standalone. The local dev DB was reset to the 8 seeded messages plus one browser message.
+- Web: the workspace drawer's Chat tab is a live `ChatPanel` (`apps/web/src/components/layout/chat-panel.tsx`): room chips with unread badges, 3s polling, optimistic send (temp id replaced by the server message), mark-read, auto-scroll, loading/empty/error/retry states, sign-in prompt, and a locale-aware login link. The old static demo messages are gone.
+- Verified: `apps/api/scripts/e2e-chat.ts` 104/104 then 113/113 on repeat runs (two users, unread counts, read state, trimmed bodies, 400/404 cases, 5-per-page pagination covering the full history, send throttle 429, anonymous 401). Browser: signup -> dev verification link -> login -> workspace drawer shows 4 rooms, seeded messages and unread badges; sent "Hello from the browser" as You with the composer cleared, persisted after closing/reopening, and switching to Trading cleared its badge and loaded its history. API vitest 41/41, API/web builds clean.
+- Known gaps: polling only (no WebSocket/SSE), UI loads the latest 50 with no scrollback pagination, no 1:1 DMs, no moderation/slow mode/reactions/tips, fixed room catalog, no admin chat tooling, in-memory per-instance rate limit (multi-instance needs Redis), and e2e leaves test users/messages in the dev DB when run (delete chat rows and re-run `prisma:seed:chat` to restore the demo content).
+- Remaining real-money work and deployment blockers are unchanged (see below).
 
 ## Live Crash (2026-12-22)
 

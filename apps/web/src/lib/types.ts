@@ -448,3 +448,38 @@ export interface SportsBet {
   settledAt: string | null;
   selections: SportsBetSelection[];
 }
+
+export type ChatSender = {
+  id: string;
+  name: string;
+  initials: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  seq: number;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+  sender: ChatSender;
+};
+
+export type ChatRoom = {
+  slug: string;
+  name: string;
+  description: string | null;
+  tone: string;
+  messageCount: number;
+  lastMessage: ChatMessage | null;
+  unread: number;
+};
+
+export type ChatRoomsResponse = { rooms: ChatRoom[] };
+
+export type ChatMessagesResponse = {
+  room: { slug: string; name: string; lastSeq: number; unread: number };
+  messages: ChatMessage[];
+  hasMore: boolean;
+};
+
+export type ChatReadResponse = { slug: string; lastReadSeq: number; unread: number };

@@ -6,24 +6,12 @@ import { useEffect, useState } from "react";
 import { Columns3, MessageSquare, Sparkles, X } from "lucide-react";
 import { authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { ChatPanel } from "./chat-panel";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { Trade } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Tab = "chat" | "live" | "slip";
-
-const rooms = [
-  { name: "General", members: "1,204 online", tone: "violet" },
-  { name: "Trading", members: "486 online", tone: "green" },
-  { name: "Sports", members: "312 online", tone: "gold" },
-  { name: "Casino", members: "277 online", tone: "red" },
-];
-
-const chatMessages = [
-  { author: "Demo user", time: "09:41", text: "Remember: the demo balance is virtual. Check the payout before you commit." },
-  { author: "Kestrel", time: "09:38", text: "Simulation mode is on. Real-money trading is disabled." },
-  { author: "Demo user", time: "09:35", text: "The market page shows the order book, tape and rules." },
-];
 
 export function AppDrawer({
   open,
@@ -124,29 +112,7 @@ export function AppDrawer({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {tab === "chat" && (
-            <div className="p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-ink">Global room</p>
-                <span className="rounded-full border border-line bg-bg/60 px-2 py-0.5 text-[10px] text-muted">Demo</span>
-              </div>
-              <div className="mt-3 space-y-2">
-                {chatMessages.map((message, index) => (
-                  <div key={index} className="rounded-xl border border-line bg-bg/50 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold text-primary-light">{message.author}</p>
-                      <span className="font-mono text-[10px] text-muted">{message.time}</span>
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">{message.text}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 rounded-xl border border-gold/20 bg-gold/5 p-3 text-[11px] leading-relaxed text-muted">
-                <p className="font-semibold text-gold">Chat is a demo surface.</p>
-                <p className="mt-1">Rooms, slow mode, moderation, tips, rain and reporting arrive with the social phase. Nothing here is real-user content.</p>
-              </div>
-            </div>
-          )}
+          {tab === "chat" && <ChatPanel />}
 
           {tab === "live" && (
             <div className="p-4">

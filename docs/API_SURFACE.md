@@ -74,7 +74,7 @@ Base: `/api`. Auth cookie session + CSRF for browser mutations. Public market da
 - `GET /wallet`, `POST /wallet/swap`, `POST /wallet/tips`, `GET /wallet/statement`, `GET /wallet/export.csv`
 - `GET /loyalty`, `POST /rakeback/claim`, `GET /tiers`
 - `GET /promos`, `POST /promos/redeem`, `GET /promos/:id/wagering`
-- `GET /chat/rooms`, `GET /chat/rooms/:id/messages`, `POST /chat/rooms/:id/messages`
+- `GET /chat/rooms` (rooms, previews, unread counts), `GET /chat/rooms/:slug/messages?limit=&before=`, `POST /chat/rooms/:slug/messages`, `POST /chat/rooms/:slug/read`
 - `GET /affiliates/:code` (tracking), `GET /affiliate/dashboard`, `POST /affiliates/clicks`
 - `GET /leaderboards`, `GET /feed`, `GET /users/:id/profile`
 

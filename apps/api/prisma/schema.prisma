@@ -274,6 +274,8 @@ model User {
   rakebackAccruals          RakebackAccrual[]
   promoRedemptions          PromoRedemption[]
   affiliateCommissions      ReferralCommission[] @relation("AffiliateCommissions")
+  chatMessages              ChatMessage[]
+  chatReadStates            ChatReadState[]
 
   @@index([status])
   @@index([createdAt])
@@ -1361,4 +1363,44 @@ model ProgressEvent {
 
   @@unique([userId, key])
   @@index([userId, createdAt])
+}
+
+model ChatRoom {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  tone        String   @default("violet")
+  lastSeq     Int      @default(0)
+  createdAt   DateTime @default(now())
+  messages    ChatMessage[]
+  readStates  ChatReadState[]
+
+  @@index([createdAt])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seq       Int
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([roomId, seq])
+  @@index([userId, createdAt])
+}
+
+model ChatReadState {
+  userId      String
+  roomId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room        ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  lastReadSeq Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@id([userId, roomId])
+  @@index([roomId])
 }

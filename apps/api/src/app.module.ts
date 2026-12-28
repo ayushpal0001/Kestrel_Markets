@@ -12,6 +12,7 @@ import { MarketsModule } from "./markets/markets.module";
 import { SportsModule } from "./sports/sports.module";
 import { CasinoModule } from "./casino/casino.module";
 import { ReferralsModule } from "./referrals/referrals.module";
+import { ChatModule } from "./chat/chat.module";
 import { PerksModule } from "./perks/perks.module";
 import { AdminModule } from "./admin/admin.module";
 import { JwtAuthGuard } from "./common/jwt-auth.guard";
@@ -31,6 +32,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
     SportsModule,
     CasinoModule,
     ReferralsModule,
+    ChatModule,
     PerksModule,
     AdminModule,
     ThrottlerModule.forRoot({

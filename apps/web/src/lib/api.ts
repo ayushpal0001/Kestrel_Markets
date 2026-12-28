@@ -1,6 +1,11 @@
 import type {
   Asset,
-  LedgerEntry,
+    ChatMessage,
+    ChatMessagesResponse,
+    ChatRoom,
+    ChatRoomsResponse,
+    ChatReadResponse,
+    LedgerEntry,
   Market,
   MarketOrder,
   MarketPosition,
@@ -158,6 +163,24 @@ export const authApi = {
   walletLedger: (limit = 20) => apiFetch<WalletLedgerEntry[]>(`/users/me/wallet-ledger?limit=${limit}`),
   ledger: (limit = 20) => apiFetch<LedgerEntry[]>(`/users/me/ledger?limit=${limit}`),
   trades: (limit = 20) => apiFetch<Trade[]>(`/users/me/trades?limit=${limit}`),
+};
+
+export const chatApi = {
+  rooms: () => apiFetch<ChatRoomsResponse>("/chat/rooms"),
+  messages: (slug: string, limit = 50, before?: string) =>
+    apiFetch<ChatMessagesResponse>(
+      `/chat/rooms/${encodeURIComponent(slug)}/messages${query({ limit, before })}`,
+    ),
+  send: (slug: string, body: string) =>
+    apiFetch<ChatMessage>(`/chat/rooms/${encodeURIComponent(slug)}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
+    }),
+  markRead: (slug: string) =>
+    apiFetch<ChatReadResponse>(`/chat/rooms/${encodeURIComponent(slug)}/read`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
 };
 
 export const progressApi = {
