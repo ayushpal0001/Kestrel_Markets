@@ -1,6 +1,6 @@
 # Kestrel Markets — session handoff
 
-Read this first if resuming. Last updated: 2026-12-28.
+Read this first if resuming. Last updated: 2027-01-01.
 
 ## What this project is
 
@@ -76,7 +76,7 @@ Status: built, migrated, tested and verified over HTTP (30/30 E2E) plus a real b
 - Web: dedicated `/en/casino/crash` component (`apps/web/src/components/casino/crash-game.tsx`) with a live multiplier, auto cash-out target, bet panel, settlement notice, recent rounds filtered to live rounds, and the shared provably-fair/verify panel. It opens the SSE stream with `fetch` + `ReadableStream` (credentials included) and polls `GET /casino/crash/:id` as a fallback. Reuses `FairPanel`/`HistoryTable` from the generic casino component.
 - Fixed `hexToUint32` in `apps/web/src/lib/fair.ts` to use `>>> 0` so the client matches the server's unsigned uint32 (the old signed parse could disagree on hashes with the high bit set). Fixed the win-chance label (was 3000% for a 3.30x target; now 30.00%).
 - Verified: API 37/37 vitest, API build, web build; E2E `apps/api/scripts/e2e-crash-live.ts` 30/30 (hidden seed/point while running, tick read, two concurrent streams settle once with one stake and one win journal, idempotent replay does not re-debit, loss path, crash point/payout recomputation from the revealed seed). Browser: $10 at 3.30x busted at 1.28x (balance 8,790.30), then won at 3.30x (+$33.00, balance 8,803.30), history shows `CRASH +33.00`, and "Verify round" returns commitment/outcome verified. Legacy one-shot CRASH rows are filtered out of the live history.
-- Known gaps: no manual early cash-out in the legacy one-shot CRASH path (the live endpoint supports it), no live bets feed/slots/live-table seam, single-instance in-process sweeper, and a running round is not rehydrated if the tab is fully reloaded (it settles server-side and appears in history afterward). Hosting is still deferred and nothing is deployed.
+- Known gaps: no manual early cash-out in the legacy one-shot CRASH path (the live endpoint supports it), no live bets feed/slots/live-table seam, and a single-instance in-process sweeper. A running round is rehydrated after a reload now (see the next section). Hosting is still deferred and nothing is deployed.
 
 ## Live Crash manual cash-out (2026-12-23)
 
@@ -87,7 +87,15 @@ Status: built, tested and verified over HTTP plus a real browser. Commit `bec017
 - Fairness: the seed/crash point are committed and revealed on settlement. The client verifies a manual cash-out by recomputing the crash point, checking the round had not busted, and checking the multiplier against the public curve at the recorded `cashOutAt` (extended `verifyRound` in `apps/web/src/lib/fair.ts`). Fixed a client payout-floor bug: verification now floors in cents (`Math.floor(Math.round(bet*100)*multiplier)/100`) to match the server, avoiding `10 × 3.43` flooring to 34.29.
 - Web: `/en/casino/crash` has a Cash out button while a round is running (disabled in hard mode below 3.30x with a hint), aborts the SSE stream, applies the final round, refreshes balance/history/fair, and shows "Cashed out at Xx · won $Y".
 - Verified: API 37/37 vitest, API build, web build; `e2e-crash-live.ts` 46/46 (manual cash-out above the floor, payout = floor(stake × multiplier), crash point/curve recomputation, one stake + one win journal, repeat cash-out idempotent, hard-mode 400 below 3.30x). Browser: rounds busted below 3.30x with the button disabled, then a $10 round cashed at 3.43x for $34.30 with the balance reconciled; "Verify round" returns the success state for the manual cash-out.
-- Known gaps: same as live Crash (no manual early cash-out in the legacy one-shot CRASH path, no live bets feed/slots/live-table seam, single-instance sweeper, a running round is not rehydrated on a full reload).
+- Known gaps: same as live Crash (no manual early cash-out in the legacy one-shot CRASH path, no live bets feed/slots/live-table seam, single-instance sweeper); rehydration after a reload is now covered (see the next section).
+
+## Live Crash rehydration (2027-01-01)
+
+Status: built, tested and verified over HTTP plus a real browser. Commit `93ca994` on `main` (pushed). No schema change.
+
+- New endpoint `GET /casino/crash/current` (owner-only, 404 when there is no RUNNING round) returns the caller's most recent live round through the same `getCrash` view, so a rehydrated round still hides the server seed and crash point and reports the live multiplier.
+- Web: `/en/casino/crash` calls it on load once, restores the round id/status/multiplier and shows "Resumed your running round.", then subscribes to the stream; if the round already settled it applies the final result and refreshes balance/history/fair. A 404 is the normal fresh-page case. The effect is registered after `restoreActive` (the first draft had a temporal-dead-zone build error the web build caught).
+- Verified: `e2e-crash-live.ts` 50/50 (up from 46/46) including the current-round read with the seed hidden, a live multiplier, and 404 once the round settles; API vitest 41/41; web production build. Browser: started a $10 round with a 1000x auto cash-out, reloaded mid-round at 3.26x, saw the round resume with "Resumed your running round.", watched it continue to 3.58x and bust, with the loss posted and the balance debited.
 
 ## Momentum progression (2026-12-23)
 
@@ -263,15 +271,14 @@ Status: built, migrated, tested and verified over HTTP plus a real browser. Comm
 
 ## Paused state
 
-- HEAD `a927d30` (CountUp hidden-tab fix) on `main`, pushed to origin/main; `9c02d1e` (demo chat rooms) and the docs commits `9626dd5`/`c8b3723` are beneath it. Working tree clean. Local API on `:4000`, web prod on `:3000` and embedded Postgres on `:5433` run the current builds including the chat panel and the CountUp fix; the full E2E suite was green before this UI-only change (perks 57/57, referral 23/23, ledger exit 0, progress 40/40, tables 23/23, unit 41/41, chat 68/68 on the final run after 104/104 and 113/113 earlier). If port 3000 is held by an orphan, `taskkill /F /PID <pid>` is needed — a plain `kill` on the next-server PID sometimes left the listener (observed 2026-12-28). The DB includes test rows from the E2E runs and the chat was reset to the 8 seeded messages (the browser send check ran before that final reset); harmless. Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
-- Local API on `:4000`, web on `:3000`, and embedded Postgres on `:5433` run the current builds (live Crash API, chat API and web, plus the seeded chat rooms). The DB includes the crash tables, chat tables and demo accounts created by the E2E runs (harmless).
+- HEAD `93ca994` (live Crash rehydration) on `main`, pushed, with the docs commit for this section on top. Working tree clean. Local API on `:4000`, web prod on `:3000` and embedded Postgres on `:5433` run the current builds including the chat panel, the CountUp fix and crash rehydration; the full E2E suite is green (crash live 50/50, perks 57/57, referral 23/23, ledger exit 0, progress 40/40, tables 23/23, unit 41/41, chat 68/68 on the final run after 104/104 and 113/113 earlier). If port 3000 is held by an orphan, `taskkill /F /PID <pid>` is needed — a plain `kill` on the next-server PID sometimes left the listener (observed 2026-12-28). The DB includes test rows from the E2E runs and the chat was reset to the 8 seeded messages (the browser send check ran before that final reset); harmless. Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 - Hosting is deferred by the user to a later session: Vercel has no GitHub link and the Railway MCP account has no workspace access, and the old Railway API hostname is dead (404/fallback). No deploy is pending and the site is not live. Real money off.
 
 ## Next steps
 
 1. Deploy demo/staging with `REAL_MONEY_ENABLED=false` when host access is available; real money stays off.
 2. Phase 2 is complete (`061f37a`, plus the status-filter fix `8c97bd3`). Use its service/transaction/ledger pattern as the reference.
-3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, live Crash is shipped including manual cash-out (see above), and the live tables/slots polish is shipped (see the Phase 3 polish section above). Remaining Phase 5 work is next.
+3. Phase 3 core is complete (`d124ce3`), the ledger cutover is done (Phase 3b), auto-bet is shipped, live Crash is shipped including manual cash-out and reload rehydration (see above), and the live tables/slots polish is shipped (see the Phase 3 polish section above). Remaining Phase 5 work is next.
 4. Phase 4 is complete (`20261220072151`, sportsbook UI + API + seed). Use its service/transaction/ledger pattern as the reference.
 5. Phase 5 perks (rakeback/promotions/affiliate commissions) is shipped (`302fc01`, see above) and demo chat rooms are shipped (`9c02d1e`, see above); remaining Phase 5 is real payout rails. The demo referral program is already shipped; the referral dashboard links to the affiliate dashboard.
 6. Phase 7: admin/risk/compliance, responsible gambling, security, i18n, performance, Docker/CI.
