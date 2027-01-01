@@ -139,6 +139,12 @@ const main = async () => {
   check(typeof polled.data?.multiplier === "number" && polled.data.multiplier >= 1, "live read returns a tick multiplier");
   check(polled.data?.serverSeed === "" && polled.data?.crashPoint === null, "live read hides the seed and crash point");
 
+  // A reload must be able to rehydrate the running round without the seed.
+  const current = await req("GET", "/casino/crash/current");
+  check(current.status === 200 && current.data?.id === live.id && current.data?.status === "RUNNING", "current round returns the running round");
+  check(current.data?.serverSeed === "" && current.data?.crashPoint === null, "rehydrated round still hides the seed and crash point");
+  check(typeof current.data?.multiplier === "number" && current.data.multiplier >= 1, "rehydrated round returns a live multiplier");
+
   // Two independent streams on the same round must settle it once.
   const [a, b] = await Promise.all([streamRound(live.id, 45_000), streamRound(live.id, 45_000)]);
   const final = [...a, ...b].reverse().find((e) => e?.status === "SETTLED");
@@ -163,6 +169,10 @@ const main = async () => {
   const stakes = entries.filter((e) => e.refType === "CASINO_ROUND" && e.refId === live.id && e.type === "CASINO_STAKE");
   check(stakes.length === 1, "one stake journal for the round");
   check(wins.length === (final?.won ? 1 : 0), `exactly one win journal (got ${wins.length})`);
+
+  // Once settled, there is no active round to rehydrate.
+  const gone = await req("GET", "/casino/crash/current");
+  check(gone.status === 404, "current round clears once the round settles");
 
   // Idempotent start with the same key returns the same round and does not debit twice.
   const replay = await req("POST", "/casino/crash", {

@@ -620,6 +620,16 @@ export class CasinoService implements OnModuleInit {
     }
   }
 
+  async currentCrash(userId: string) {
+    const round = await this.prisma.casinoRound.findFirst({
+      where: { userId, game: "CRASH", status: "RUNNING" },
+      orderBy: { startedAt: "desc" },
+    });
+    if (!round) throw new NotFoundException("No active round");
+    // Reuse the live view so a reload gets the same multiplier and no seed.
+    return this.getCrash(userId, round.id);
+  }
+
   async getCrash(userId: string, id: string) {
     const round = await this.prisma.casinoRound.findFirst({ where: { id, userId } });
     if (!round) throw new NotFoundException("Round not found");

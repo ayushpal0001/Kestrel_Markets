@@ -70,6 +70,11 @@ export class CasinoController {
     return this.casino.cashoutCrash(userId, id);
   }
 
+  @Get("crash/current")
+  currentCrash(@CurrentUser("id") userId: string) {
+    return this.casino.currentCrash(userId);
+  }
+
   @Get("crash/:id")
   getCrash(@CurrentUser("id") userId: string, @Param("id") id: string) {
     return this.casino.getCrash(userId, id);

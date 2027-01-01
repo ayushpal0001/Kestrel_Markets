@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { API_BASE, apiFetch } from "@/lib/api";
+import { API_BASE, apiFetch, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
 import { verifyRound } from "@/lib/fair";
@@ -36,6 +36,7 @@ export function CrashGame() {
   const [verifying, setVerifying] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const restoredRef = useRef(false);
 
   const streamRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
@@ -74,26 +75,6 @@ export function CrashGame() {
       // Ignore; the panel shows an empty state.
     }
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch<{ harshMode: boolean; lossRate: number }>("/casino/config")
-      .then((data) => {
-        if (cancelled) return;
-        setHardMode(data.harshMode);
-        setAutoCashout(data.harshMode ? HARD_MIN_CASHOUT : 2);
-      })
-      .catch(() => {
-        // Keep the hard defaults if the config is unavailable.
-      });
-    if (authLoading) return;
-    setLoading(false);
-    void loadHistory();
-    void loadFair();
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, loadHistory, loadFair]);
 
   const applyFinal = useCallback(
     async (row: CasinoRound) => {
@@ -178,6 +159,55 @@ export function CrashGame() {
     },
     [applyFinal],
   );
+
+  // Rehydrate a round that is still running after a reload/reconnect.
+  const restoreActive = useCallback(async () => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    try {
+      const row = await apiFetch<CasinoRound>("/casino/crash/current");
+      if (!mountedRef.current) return;
+      if (row.status === "SETTLED") {
+        setRound(row);
+        setSelectedId(row.id);
+        await applyFinal(row);
+        return;
+      }
+      setRound(row);
+      setSelectedId(row.id);
+      setStatus("running");
+      setMultiplier(row.multiplier ?? 1);
+      setNotice("Resumed your running round.");
+      await refresh();
+      await subscribe(row.id);
+    } catch (caught) {
+      // No active round is the normal case on a fresh page.
+      if (caught instanceof ApiError && caught.status === 404) return;
+      setError(caught instanceof Error ? caught.message : "Could not resume your round.");
+    }
+  }, [applyFinal, refresh, subscribe]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ harshMode: boolean; lossRate: number }>("/casino/config")
+      .then((data) => {
+        if (cancelled) return;
+        setHardMode(data.harshMode);
+        setAutoCashout(data.harshMode ? HARD_MIN_CASHOUT : 2);
+      })
+      .catch(() => {
+        // Keep the hard defaults if the config is unavailable.
+      });
+    if (authLoading) return;
+    setLoading(false);
+    void loadHistory();
+    void loadFair();
+    void restoreActive();
+    return () => {
+      cancelled = true;
+      restoredRef.current = false;
+    };
+  }, [authLoading, loadHistory, loadFair, restoreActive]);
 
   const start = async () => {
     setError("");
